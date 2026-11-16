@@ -4,6 +4,9 @@
 #include <stdio.h>
 #include <string.h>
 #include "sensors.h"
+#ifdef SMARTGUARD_COLLECTION
+#include "collection.h"
+#endif
 
 static UART_HandleTypeDef uart;
 void xPortSysTickHandler(void);
@@ -38,6 +41,7 @@ static void peripherals_init(void) {
     if (HAL_UART_Init(&uart) != HAL_OK) fail();
     sensor_bus_init();
 }
+#ifndef SMARTGUARD_COLLECTION
 static TaskHandle_t heartbeat_handle, button_handle, sensor_handle;
 static volatile uint8_t button_state;
 static void heartbeat_task(void *arg) {
@@ -103,10 +107,15 @@ static void sensor_task(void *arg) {
         ++cycle; vTaskDelayUntil(&wake, pdMS_TO_TICKS(500));
     }
 }
+#endif
 int main(void) {
     HAL_Init(); clock_init(); peripherals_init();
+#ifdef SMARTGUARD_COLLECTION
+    collection_start(&uart);
+#else
     if (xTaskCreate(heartbeat_task, "heartbeat", 256, NULL, 1, &heartbeat_handle) != pdPASS ||
         xTaskCreate(button_task, "buttons", 256, NULL, 2, &button_handle) != pdPASS ||
         xTaskCreate(sensor_task, "sensors", 768, NULL, 1, &sensor_handle) != pdPASS) fail();
+    #endif
     vTaskStartScheduler(); fail();
 }
