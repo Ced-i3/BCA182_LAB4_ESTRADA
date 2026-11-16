@@ -37,3 +37,6 @@ secrets.*
 
 # Handout-derived checklist: retain locally until redistribution is cleared
 /docs/BCA182_Lab4_Complete_Requirements_Checklist.md
+
+# Local recordings can contain sensitive information
+/data/

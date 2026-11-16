@@ -1,0 +1,36 @@
+﻿# Private IMU data collection
+
+Collection mode is built but has not been flashed or benchmarked. The current board still runs the previously tested diagnostic image. Obtain explicit approval before `pio run -e collection -t upload`. The default `black_f407zg` environment continues to build the diagnostic firmware.
+
+## Architecture and acceptance
+
+A 1 kHz FreeRTOS tick schedules IMU reads with `vTaskDelayUntil` every 20 ms (nominal 50 Hz). The acquisition task alone owns the PF1/PF0 software-I2C bus and puts records into a 64-entry queue without waiting. A lower-priority UART task formats and sends records; this decouples serial blocking from sensor acquisition, but cannot guarantee throughput. Sequence numbers, device tick read-start timestamps, read duration, scheduling lateness, skipped-slot totals, queue-drop totals, status and WHO_AM_I accompany the six axes. Failed readings carry nonzero status and must never be treated as samples. The logger sends milli-g and milli-degrees/s; the capture script converts to g and degrees/s. No calibration or gravity compensation is applied. The 1 ms tick is not a high-resolution instrument and timestamps describe transaction start, not the IMU conversion instant. UART errors may corrupt/drop records and are caught as malformed data or sequence gaps; terminal loss after the last received record cannot be inferred solely from sequence numbers.
+
+AP3216C remains available in the existing diagnostics firmware but is deliberately not polled in collection mode: its multiple transactions share the same software bus and may disturb IMU timing. Neither effective IMU output rate nor sensor freshness has been verified. Collection mode does not use a data-ready interrupt or FIFO. Before accepting 50 Hz, obtain approval to flash, run a representative long capture including movement and worst-case serial load, validate all records, measure min/max/mean intervals and jitter, max read/lateness, missing counts and queue drops; inspect IMU output configuration and use a logic analyzer or independent timer if finer timing is needed. Initial gate: every interval 18–22 ms, lateness <=2 ms, read duration <20 ms, no missed slots, drops, invalid statuses or corrupted records. These are proposed gates, not measured results. If they fail, reject the session and lower the rate or redesign the bus; do not relabel it as 50 Hz.
+
+## Prepare and benchmark
+
+1. Secure the powered board to the lunchbox/item with a stable mount; prevent loose cables, short circuits and unsafe movement. Keep the orientation fixed within a session and document changes anonymously. No user names or private identifiers in trial IDs or recordings.
+2. Install host dependency in your chosen Python environment: `python -m pip install -r tools/requirements.txt`. Close other serial monitors. Build with `pio run -e collection`. Upload only after explicit approval.
+3. Run a benchmark capture, for example `python tools/capture_session.py --port COM4 --label STATIONARY --split train --trial benchmark01 --seconds 120`. Start only when the tool prints `Recording ... begin now`. It saves under ignored `data/sessions/<random-session-id>/`, creating `metadata.json` and `samples.csv` without overwriting prior sessions. Benchmark runs are not automatically training data; exclude them when compiling the dataset.
+4. Run `python tools/validate_sessions.py data/sessions/<session-id>`. It reports measured tick-based interval min/max/mean, estimated rate, maximum jitter/read time/lateness, and rejects bad status, identity, gaps, counter changes, out-of-range values or malformed records. Investigate every failure before collecting training data. Actual physical rate and sensor freshness still require independent confirmation.
+
+## Collection protocol
+
+Classes are STATIONARY (undisturbed), MINOR_DISTURBANCE (small taps/vibrations, no significant displacement), and SIGNIFICANT_MOVEMENT (safe lifting, tilting, sliding or carrying). Define safe repeatable actions and vary surfaces, placements and trials without changing labels midway through a session. Do not perform hazardous movements or expose personal details. Label each recording at capture; never infer labels afterward from model predictions. Keep orientation, sensor configuration, item/mount and any meaningful anonymous environmental notes in a private lab notebook.
+
+Use **2-second windows, 100 samples at nominal 50 Hz, no overlap**. For each class plan at least three independent 22-second training sessions (up to 33 complete windows) and two independent 12-second held-out test sessions (up to 12 complete windows). Collect extra because startup, invalid records or partial windows may be discarded. Assign split **before** capture; train and test must come from separate independent recording sessions/trials, ideally on separate occasions with varied conditions. Never split adjacent windows of one session across train/test, and do not copy or duplicate recordings. This is a minimum plan, not evidence that enough independent data exists or that generalization will be adequate.
+
+Example (repeat with distinct anonymous trial IDs and `--split test` for held-out trials):
+
+```
+python tools/capture_session.py --port COM4 --label MINOR_DISTURBANCE --split train --trial minor_train_01 --seconds 22
+```
+
+Run validation on all intended session folders together to detect repeated IDs/trials and byte-identical windows, e.g. in PowerShell:
+
+```
+python tools/validate_sessions.py --require-minimums (Get-ChildItem data/sessions -Directory | ForEach-Object { $_.FullName })
+```
+
+Validation counts only sessions that pass; incomplete trailing windows are ignored. Different trial IDs are an operator assertion, not proof of independence; byte-hash checks cannot detect near duplicates or leakage from adjacent trials. Manually enforce separation and review action labels. Only accepted sessions should be used later. The scripts create no training data by themselves and do not train a model.
