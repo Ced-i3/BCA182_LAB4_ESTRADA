@@ -90,8 +90,14 @@ sensor_status_t imu_init(uint8_t *who) {
     if (s != SENSOR_OK) return s;
     vTaskDelay(pdMS_TO_TICKS(100));
     s = write_check(IMU_ADDR, 0x6c, 0x00, 0x3f); /* all axes enabled */
-    if (s == SENSOR_OK) s = write_check(IMU_ADDR, 0x1b, 0x00, 0x18); /* +/-250 dps */
-    if (s == SENSOR_OK) s = write_check(IMU_ADDR, 0x1c, 0x00, 0x18); /* +/-2 g */
+    /* RM-000019: 1 kHz / (1+9) = 100 Hz, DLPF enabled. */
+    if (s == SENSOR_OK) s = write_check(IMU_ADDR, 0x1b, 0x08, 0xfb); /* +/-500 dps, FCHOICE=0 */
+    if (s == SENSOR_OK) s = write_check(IMU_ADDR, 0x1c, 0x00, 0xf8); /* +/-2 g */
+    if (s == SENSOR_OK) s = write_check(IMU_ADDR, 0x1a, 0x04, 0x3f); /* gyro DLPF 20 Hz */
+    if (s == SENSOR_OK) s = write_check(IMU_ADDR, 0x1d, 0x04, 0x0f); /* accel DLPF */
+    if (s == SENSOR_OK) s = write_check(IMU_ADDR, 0x19, 0x09, 0xff);
+    if (s == SENSOR_OK) s = write_check(IMU_ADDR, 0x37, 0x00, 0x10); /* status cleared by status read */
+    if (s == SENSOR_OK) s = write_check(IMU_ADDR, 0x38, 0x01, 0x01);
     return s;
 }
 static int16_t be16(const uint8_t *p) { return (int16_t)(((uint16_t)p[0] << 8) | p[1]); }
@@ -99,6 +105,13 @@ sensor_status_t imu_read(imu_sample_t *sample) {
     uint8_t b[14]; sensor_status_t s = rd(IMU_ADDR, 0x3b, b, sizeof b);
     if (s == SENSOR_OK) for (unsigned i = 0; i < 3; ++i) { sample->accel[i] = be16(&b[2*i]); sample->gyro[i] = be16(&b[8+2*i]); }
     return s;
+}
+sensor_status_t imu_read_fresh(imu_sample_t *sample) {
+    uint8_t status = 0;
+    sensor_status_t s = rd(IMU_ADDR, 0x3a, &status, 1);
+    if (s != SENSOR_OK) return s;
+    if (!(status & 1U)) return SENSOR_NOT_READY;
+    return imu_read(sample);
 }
 sensor_status_t optical_init(void) {
     sensor_status_t s = write_check(AP_ADDR, 0x10, 0x00, 0x30); /* 23360 lux range */
@@ -117,6 +130,6 @@ sensor_status_t optical_read(optical_sample_t *sample) {
     return (b[2] & 0x40U) ? SENSOR_OVERFLOW : SENSOR_OK;
 }
 const char *sensor_status_name(sensor_status_t s) {
-    static const char *const names[] = {"ok", "nack", "timeout", "bus_stuck", "id_mismatch", "config_mismatch", "ir_overflow"};
+    static const char *const names[] = {"ok", "nack", "timeout", "bus_stuck", "id_mismatch", "config_mismatch", "ir_overflow", "not_ready"};
     return (unsigned)s < sizeof names / sizeof names[0] ? names[s] : "unknown";
 }

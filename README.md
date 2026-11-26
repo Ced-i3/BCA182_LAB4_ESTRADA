@@ -24,6 +24,8 @@ Sensor diagnostics were subsequently flashed with authorization and tested: the 
 
 Still verify board revision, oscillator and clock; visible LED responses; independent timing and stress-case stack margins; I2C pull-ups and waveforms; sensor calibration; and bus behavior when a sensor is absent or a line is held low. Obtain separate authorization before uploading modified firmware. See the [implementation plan](docs/SmartGuard_Implementation_Plan.md) for the sensor-first sequence and later matrix design.
 
-For the separate, unbenchmarked 50 Hz collection build, host tools, and private recording procedure, see [Data collection](docs/Data_Collection.md). Do not use the nominal rate for training until it has passed the documented board benchmark.
+For the separate 50 Hz collection build, host tools, and private recording procedure, see [Data collection](docs/Data_Collection.md). Do not use the revised firmware for training until it has passed the documented board benchmark.
+
+Phase 3A revises the collection configuration and quality checks. The earlier collection firmware was benchmarked, but this revision has not been flashed or tested on hardware; see the collection document for the distinction and the recorded results.
 
 Sources: [RT-Thread Spark BSP](https://github.com/RT-Thread/rt-thread/blob/master/bsp/stm32/stm32f407-rt-spark/README_EN.md), [board BSP sensor configuration](https://github.com/RT-Thread/rt-thread/blob/master/bsp/stm32/stm32f407-rt-spark/board/Kconfig), [Spark schematic](https://www.rt-thread.org/document/site/rt-thread-version/rt-thread-standard/hw-board/spark-1/SCH_Spark-1_V1_0.pdf).

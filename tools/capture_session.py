@@ -10,13 +10,14 @@ from pathlib import Path
 
 LABELS = ("STATIONARY", "MINOR_DISTURBANCE", "SIGNIFICANT_MOVEMENT")
 FIELDS = ("seq", "t_ms", "read_ms", "late_ms", "missed_total", "dropped_total", "status", "who", "ax_g", "ay_g", "az_g", "gx_dps", "gy_dps", "gz_dps")
+FIELDS_V2 = FIELDS + ("schema", "gyro_range_dps", "imu_rate_hz", "gyro_dlpf", "accel_dlpf", "sample_div", "uart_errors")
 
 def parse_line(line):
     parts = line.strip().split(',')
-    if len(parts) != 15 or parts[0] != 'S':
+    if len(parts) not in (15, 22) or parts[0] != 'S':
         raise ValueError('not a collection sample')
     values = [int(v) for v in parts[1:]]
-    return values[:8] + [v / 1000 for v in values[8:]]
+    return values[:8] + [v / 1000 for v in values[8:14]] + values[14:]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -36,11 +37,11 @@ def main():
     session_id = uuid.uuid4().hex
     path = Path('data/sessions') / session_id
     path.mkdir(parents=True, exist_ok=False)
-    metadata = {'schema': 1, 'session_id': session_id, 'label': args.label, 'split': args.split,
+    metadata = {'schema': 2, 'session_id': session_id, 'label': args.label, 'split': args.split,
                 'trial_id': args.trial, 'started_utc': datetime.now(timezone.utc).isoformat(),
                 'nominal_rate_hz': 50, 'window_seconds': 2, 'duration_requested_s': args.seconds,
                 'firmware_mode': 'collection', 'imu': 'ICM20608 at 0x68; WHO_AM_I in each record',
-                'accel_range_g': 2, 'gyro_range_dps': 250, 'ap3216c': 'not sampled',
+                'accel_range_g': 2, 'gyro_range_dps': 500, 'ap3216c': 'not sampled',
                 'port': args.port, 'baud': 115200, 'complete': False, 'rows': 0}
     meta_file = path / 'metadata.json'
     def save():
@@ -50,7 +51,7 @@ def main():
         with serial.Serial(args.port, 115200, timeout=1) as port, (path / 'samples.csv').open('x', newline='', encoding='utf-8') as f:
             port.reset_input_buffer()
             port.readline()  # discard a possibly truncated first serial line
-            writer = csv.writer(f); writer.writerow(FIELDS)
+            writer = csv.writer(f); writer.writerow(FIELDS_V2)
             deadline = time.monotonic() + args.seconds
             print(f'Recording {args.label} to {path}; begin now.', flush=True)
             while time.monotonic() < deadline:
@@ -61,6 +62,8 @@ def main():
                 if line.startswith('#SMARTGUARD,'):
                     continue
                 row = parse_line(line)
+                if len(row) != len(FIELDS_V2):
+                    raise ValueError('firmware schema mismatch: expected collection schema 2')
                 writer.writerow(row); metadata['rows'] += 1
         if not metadata['rows']:
             raise RuntimeError('no collection samples received; check port and firmware mode')

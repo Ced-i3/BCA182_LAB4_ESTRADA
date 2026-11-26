@@ -1,6 +1,14 @@
 ﻿# Private IMU data collection
 
-Collection mode is built but has not been flashed or benchmarked. The current board still runs the previously tested diagnostic image. Obtain explicit approval before `pio run -e collection -t upload`. The default `black_f407zg` environment continues to build the diagnostic firmware.
+The Phase 3A collection revision has not been flashed or benchmarked. Obtain explicit approval before `pio run -e collection -t upload`. The default `black_f407zg` environment builds diagnostic firmware.
+
+The previous collection firmware was physically benchmarked: 3,501 stationary and 2,000 movement records, 20 ms reported intervals, about 4 ms read duration, zero new runtime queue drops or missed slots, four startup skipped slots, and observed gyro clipping at ±250 degrees/s. These user-reported results apply only to the earlier firmware. The device tick resolution was 1 ms; they do not establish IMU conversion freshness or the revised firmware's behavior.
+
+Phase 3A writes and checks SMPLRT_DIV=9, CONFIG=4, GYRO_CONFIG=8, ACCEL_CONFIG=0, ACCEL_CONFIG2=4, INT_PIN_CFG bit 4=0, and INT_ENABLE bit 0=1. With FCHOICE=0 the nominal sensor output is 1000/(1+9)=100 Hz; the gyro DLPF is 20 Hz, the gyro range ±500 degrees/s (65.5 LSB per degree/s), and acceleration ±2 g. Register values are checked during initialization, not continuously. See the [TDK ICM-20608 register map, RM-000019](https://invensense.tdk.com/wp-content/uploads/2015/03/ICM-20608-Register-Map.pdf). Values and freshness remain unverified on the board.
+
+Schema 2 records append the firmware/schema version, gyro range, nominal IMU rate, filter codes, divider and cumulative UART failures. An OK sample requires the data-ready bit before its burst read; a not-ready or bus failure is recorded with nonzero status. The status bit is cleared on status read and only indicates one or more updates since its previous read: it cannot count updates, establish exact conversion time, or independently verify the output rate. Identical consecutive values alone do not prove staleness. Validation conservatively rejects gyro magnitudes at or above 490 degrees/s and accelerometer magnitudes at or above 1.96 g as near saturation; it cannot detect all analog clipping or guarantee the selected range is sufficient. Schema 1 recordings retain their original ±250-degree/s meaning but are rejected for training acceptance because they lack freshness evidence.
+
+Initialization occurs before the periodic schedule. Initialization faults and recovery faults are transmitted as invalid records; recovery restarts the schedule. Queue drops and UART failures are cumulative counters, observed on a subsequent successfully transmitted record. Failure of the last record or persistent link failure cannot be reported over that same failed link. The serial task owns UART and never blocks the sampling task, but 64 records cannot absorb indefinite congestion.
 
 ## Architecture and acceptance
 

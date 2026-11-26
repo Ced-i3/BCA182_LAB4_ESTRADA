@@ -6,21 +6,21 @@ from pathlib import Path
 import sys
 import subprocess
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from capture_session import FIELDS, parse_line
+from capture_session import FIELDS, FIELDS_V2, parse_line
 from validate_sessions import inspect_session
 
 # Invented values here test software only; they are never training data.
 class ValidationTests(unittest.TestCase):
     def make_session(self, root):
         path = Path(root)
-        meta = dict(schema=1, session_id='session', trial_id='trial', started_utc='2026-01-01T00:00:00Z', ended_utc='2026-01-01T00:00:02Z', label='STATIONARY', split='train', nominal_rate_hz=50, window_seconds=2, complete=True, rows=100)
+        meta = dict(schema=2, gyro_range_dps=500, session_id='session', trial_id='trial', started_utc='2026-01-01T00:00:00Z', ended_utc='2026-01-01T00:00:02Z', label='STATIONARY', split='train', nominal_rate_hz=50, window_seconds=2, complete=True, rows=100)
         (path / 'metadata.json').write_text(json.dumps(meta))
-        rows = [[i, i*20, 5, 0, 0, 0, 0, 175, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0] for i in range(100)]
+        rows = [[i, i*20, 5, 0, 0, 0, 0, 175, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 2, 500, 100, 4, 4, 9, 0] for i in range(100)]
         self.write_rows(path, rows)
         return path, rows
     def write_rows(self, path, rows):
         with (path / 'samples.csv').open('w', newline='') as f:
-            w=csv.writer(f); w.writerow(FIELDS); w.writerows(rows)
+            w=csv.writer(f); w.writerow(FIELDS_V2); w.writerows(rows)
     def test_valid_fixture(self):
         with tempfile.TemporaryDirectory() as tmp:
             p, _ = self.make_session(tmp); _, windows, errors = inspect_session(p)
@@ -46,4 +46,17 @@ class ValidationTests(unittest.TestCase):
     def test_wire_parser(self):
         self.assertEqual(parse_line('S,1,20,5,0,0,0,0,175,1000,0,-1000,2500,0,-2500')[8:], [1,0,-1,2.5,0,-2.5])
         with self.assertRaises(ValueError): parse_line('not a sample')
+    def test_saturation_freshness_and_configuration(self):
+        for column, value, expected in [(11, 490, 'saturation'), (8, 1.96, 'saturation'), (6, 7, 'status'), (15, 250, 'configuration'), (20, 1, 'UART error')]:
+            with self.subTest(column=column), tempfile.TemporaryDirectory() as tmp:
+                p, rows = self.make_session(tmp); rows[10][column] = value; self.write_rows(p, rows)
+                _, _, errors = inspect_session(p)
+                self.assertTrue(any(expected in e for e in errors), errors)
+    def test_initial_counter_baseline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p, rows = self.make_session(tmp)
+            for row in rows: row[4] = 4
+            self.write_rows(p, rows)
+            _, _, errors = inspect_session(p)
+            self.assertEqual(errors, [])
 if __name__ == '__main__': unittest.main()
