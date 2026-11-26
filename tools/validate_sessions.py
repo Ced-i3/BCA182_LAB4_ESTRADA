@@ -92,6 +92,7 @@ def main():
         if meta:
             key = (meta.get('label'), meta.get('split'))
             sid, trial = meta.get('session_id'), meta.get('trial_id')
+            benchmark = meta.get('purpose') == 'benchmark' or (isinstance(trial, str) and 'benchmark' in trial.lower())
             if sid in ids: errors.append('duplicate session ID')
             ids.add(sid)
             if trial in trials: errors.append('duplicate trial ID (trials must be independent)')
@@ -101,8 +102,9 @@ def main():
                     errors.append('duplicate window found in another session')
                     break
                 seen_windows[digest] = sid
-            if not errors and key in totals: totals[key] += windows
+            if not errors and key in totals and not benchmark: totals[key] += windows
         print(f'{path}: {windows} complete non-overlapping windows; ' + ('PASS' if not errors else 'FAIL'))
+        if meta and benchmark: print('  benchmark: excluded from dataset minimum counts')
         if meta and meta.get('_timing'): print('  timing:', meta['_timing'])
         for error in errors: print('  ' + error)
         failed |= bool(errors)

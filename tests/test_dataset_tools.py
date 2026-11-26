@@ -87,6 +87,18 @@ class ValidationTests(unittest.TestCase):
             (p / 'metadata.json').write_text(json.dumps(m))
             _, _, errors = inspect_session(p)
             self.assertTrue(any('range metadata' in e for e in errors))
+    def test_benchmarks_excluded_from_dataset_totals(self):
+        for marker in ('purpose', 'trial'):
+            with self.subTest(marker=marker), tempfile.TemporaryDirectory() as tmp:
+                p, _ = self.make_session(tmp)
+                m = json.loads((p / 'metadata.json').read_text())
+                if marker == 'purpose': m['purpose'] = 'benchmark'
+                else: m['trial_id'] = 'phase3a_benchmark_stationary'
+                (p / 'metadata.json').write_text(json.dumps(m))
+                result = subprocess.run([sys.executable, str(Path(__file__).resolve().parents[1] / 'tools' / 'validate_sessions.py'), '--require-minimums', str(p)], capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('benchmark: excluded', result.stdout)
+                self.assertIn('STATIONARY train: 0 valid windows', result.stdout)
     def test_legacy_ranges_and_freshness(self):
         with tempfile.TemporaryDirectory() as tmp:
             p, rows = self.make_session(tmp)

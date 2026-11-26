@@ -1,6 +1,6 @@
 ﻿# Private IMU data collection
 
-The new ±1000 degrees/s and ±4 g collection revision has not been flashed or benchmarked. Obtain explicit approval before `pio run -e collection -t upload`. The default `black_f407zg` environment builds diagnostic firmware.
+The ±1000 degrees/s and ±4 g collection revision passed the stationary and realistic-handling benchmarks documented in [Phase 3A range verification](Phase3A_Range_Verification.md). Obtain explicit approval before uploading any modified firmware with `pio run -e collection -t upload`. The default `black_f407zg` environment builds diagnostic firmware.
 
 The previous collection firmware was physically benchmarked: 3,501 stationary and 2,000 movement records, 20 ms reported intervals, about 4 ms read duration, zero new runtime queue drops or missed slots, four startup skipped slots, and observed gyro clipping at ±250 degrees/s. These user-reported results apply only to the earlier firmware. The device tick resolution was 1 ms; they do not establish IMU conversion freshness or the revised firmware's behavior.
 
@@ -24,7 +24,7 @@ AP3216C remains available in the existing diagnostics firmware but is deliberate
 
 1. Secure the powered board to the lunchbox/item with a stable mount; prevent loose cables, short circuits and unsafe movement. Keep the orientation fixed within a session and document changes anonymously. No user names or private identifiers in trial IDs or recordings.
 2. Install host dependency in your chosen Python environment: `python -m pip install -r tools/requirements.txt`. Close other serial monitors. Build with `pio run -e collection`. Upload only after explicit approval.
-3. Run a benchmark capture, for example `python tools/capture_session.py --port COM4 --label STATIONARY --split train --trial benchmark01 --seconds 120`. Start only when the tool prints `Recording ... begin now`. It saves under ignored `data/sessions/<random-session-id>/`, creating `metadata.json` and `samples.csv` without overwriting prior sessions. Benchmark runs are not automatically training data; exclude them when compiling the dataset.
+3. Run a benchmark capture, for example `python tools/capture_session.py --port COM4 --label STATIONARY --split train --trial benchmark01 --seconds 120`. Start only when the tool prints `Recording ... begin now`. It saves under ignored `data/sessions/<random-session-id>/`, creating `metadata.json` and `samples.csv` without overwriting prior sessions. Use `benchmark` in benchmark trial IDs and keep those recordings outside the final dataset. The validator excludes any trial ID containing `benchmark`, or metadata with `purpose` set to `benchmark`, from dataset minimum totals even if it passes quality checks.
 4. Run `python tools/validate_sessions.py data/sessions/<session-id>`. It reports measured tick-based interval min/max/mean, estimated rate, maximum jitter/read time/lateness, and rejects bad status, identity, gaps, counter changes, out-of-range values or malformed records. Investigate every failure before collecting training data. Actual physical rate and sensor freshness still require independent confirmation.
 
 ## Collection protocol
