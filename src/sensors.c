@@ -91,8 +91,8 @@ sensor_status_t imu_init(uint8_t *who) {
     vTaskDelay(pdMS_TO_TICKS(100));
     s = write_check(IMU_ADDR, 0x6c, 0x00, 0x3f); /* all axes enabled */
     /* RM-000019: 1 kHz / (1+9) = 100 Hz, DLPF enabled. */
-    if (s == SENSOR_OK) s = write_check(IMU_ADDR, 0x1b, 0x08, 0xfb); /* +/-500 dps, FCHOICE=0 */
-    if (s == SENSOR_OK) s = write_check(IMU_ADDR, 0x1c, 0x00, 0xf8); /* +/-2 g */
+    if (s == SENSOR_OK) s = write_check(IMU_ADDR, 0x1b, 0x10, 0xfb); /* +/-1000 dps, FCHOICE=0 */
+    if (s == SENSOR_OK) s = write_check(IMU_ADDR, 0x1c, 0x08, 0xf8); /* +/-4 g */
     if (s == SENSOR_OK) s = write_check(IMU_ADDR, 0x1a, 0x04, 0x3f); /* gyro DLPF 20 Hz */
     if (s == SENSOR_OK) s = write_check(IMU_ADDR, 0x1d, 0x04, 0x0f); /* accel DLPF */
     if (s == SENSOR_OK) s = write_check(IMU_ADDR, 0x19, 0x09, 0xff);

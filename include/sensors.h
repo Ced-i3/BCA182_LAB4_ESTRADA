@@ -9,7 +9,11 @@ void sensor_bus_init(void);
 sensor_status_t imu_init(uint8_t *who);
 sensor_status_t imu_read(imu_sample_t *sample);
 sensor_status_t imu_read_fresh(imu_sample_t *sample);
-static inline int32_t imu_gyro_mdps(int16_t raw) { return (int32_t)raw * 2000 / 131; }
+/* Fixed-point conversions use integer division truncating toward zero. */
+#define IMU_GYRO_MDPS(raw) ((int32_t)(raw) * 1250 / 41)
+#define IMU_ACCEL_MG(raw) ((int32_t)(raw) * 1000 / 8192)
+static inline int32_t imu_gyro_mdps(int16_t raw) { return IMU_GYRO_MDPS(raw); }
+static inline int32_t imu_accel_mg(int16_t raw) { return IMU_ACCEL_MG(raw); }
 sensor_status_t optical_init(void);
 sensor_status_t optical_read(optical_sample_t *sample);
 const char *sensor_status_name(sensor_status_t status);

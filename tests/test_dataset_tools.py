@@ -5,22 +5,38 @@ import unittest
 from pathlib import Path
 import sys
 import subprocess
+import shutil
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from capture_session import FIELDS, FIELDS_V2, parse_line
+from capture_session import FIELDS, FIELDS_V2, FIELDS_V3, check_current_config, parse_line
 from validate_sessions import inspect_session
+
+class FirmwareScalingTests(unittest.TestCase):
+    def test_firmware_fixed_point_expressions_compile(self):
+        root = Path(__file__).resolve().parents[1]
+        compiler = shutil.which('arm-none-eabi-gcc')
+        if not compiler:
+            candidate = Path.home() / '.platformio/packages/toolchain-gccarmnoneeabi/bin/arm-none-eabi-gcc.exe'
+            if candidate.exists(): compiler = str(candidate)
+        if not compiler:
+            self.skipTest('ARM GCC toolchain unavailable')
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run([compiler, '-std=c11', '-I', str(root / 'include'), '-c',
+                                     str(root / 'tests/test_imu_scaling.c'), '-o', str(Path(tmp) / 'scaling.o')],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
 
 # Invented values here test software only; they are never training data.
 class ValidationTests(unittest.TestCase):
     def make_session(self, root):
         path = Path(root)
-        meta = dict(schema=2, gyro_range_dps=500, session_id='session', trial_id='trial', started_utc='2026-01-01T00:00:00Z', ended_utc='2026-01-01T00:00:02Z', label='STATIONARY', split='train', nominal_rate_hz=50, window_seconds=2, complete=True, rows=100)
+        meta = dict(schema=3, gyro_range_dps=1000, accel_range_g=4, session_id='session', trial_id='trial', started_utc='2026-01-01T00:00:00Z', ended_utc='2026-01-01T00:00:02Z', label='STATIONARY', split='train', nominal_rate_hz=50, window_seconds=2, complete=True, rows=100)
         (path / 'metadata.json').write_text(json.dumps(meta))
-        rows = [[i, i*20, 5, 0, 0, 0, 0, 175, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 2, 500, 100, 4, 4, 9, 0] for i in range(100)]
+        rows = [[i, i*20, 5, 0, 0, 0, 0, 175, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 3, 1000, 100, 4, 4, 9, 0, 4] for i in range(100)]
         self.write_rows(path, rows)
         return path, rows
-    def write_rows(self, path, rows):
+    def write_rows(self, path, rows, fields=FIELDS_V3):
         with (path / 'samples.csv').open('w', newline='') as f:
-            w=csv.writer(f); w.writerow(FIELDS_V2); w.writerows(rows)
+            w=csv.writer(f); w.writerow(fields); w.writerows(rows)
     def test_valid_fixture(self):
         with tempfile.TemporaryDirectory() as tmp:
             p, _ = self.make_session(tmp); _, windows, errors = inspect_session(p)
@@ -46,8 +62,13 @@ class ValidationTests(unittest.TestCase):
     def test_wire_parser(self):
         self.assertEqual(parse_line('S,1,20,5,0,0,0,0,175,1000,0,-1000,2500,0,-2500')[8:], [1,0,-1,2.5,0,-2.5])
         with self.assertRaises(ValueError): parse_line('not a sample')
+        row = parse_line('S,1,20,5,0,0,0,0,175,1000,0,-1000,2500,0,-2500,3,1000,100,4,4,9,0,4')
+        check_current_config(row)
+        self.assertEqual(row[8:14], [1, 0, -1, 2.5, 0, -2.5])
+        row[-1] = 2
+        with self.assertRaises(ValueError): check_current_config(row)
     def test_saturation_freshness_and_configuration(self):
-        for column, value, expected in [(11, 490, 'saturation'), (8, 1.96, 'saturation'), (6, 7, 'status'), (15, 250, 'configuration'), (20, 1, 'UART error')]:
+        for column, value, expected in [(11, 980, 'saturation'), (8, 3.92, 'saturation'), (6, 7, 'status'), (15, 500, 'configuration'), (21, 2, 'configuration'), (20, 1, 'UART error')]:
             with self.subTest(column=column), tempfile.TemporaryDirectory() as tmp:
                 p, rows = self.make_session(tmp); rows[10][column] = value; self.write_rows(p, rows)
                 _, _, errors = inspect_session(p)
@@ -59,4 +80,25 @@ class ValidationTests(unittest.TestCase):
             self.write_rows(p, rows)
             _, _, errors = inspect_session(p)
             self.assertEqual(errors, [])
+    def test_metadata_range_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p, _ = self.make_session(tmp)
+            m = json.loads((p / 'metadata.json').read_text()); m['accel_range_g'] = 2
+            (p / 'metadata.json').write_text(json.dumps(m))
+            _, _, errors = inspect_session(p)
+            self.assertTrue(any('range metadata' in e for e in errors))
+    def test_legacy_ranges_and_freshness(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p, rows = self.make_session(tmp)
+            m = json.loads((p / 'metadata.json').read_text())
+            m.update(schema=2, gyro_range_dps=500, accel_range_g=2)
+            (p / 'metadata.json').write_text(json.dumps(m))
+            for row in rows: row[14:16] = [2, 500]; row.pop()
+            self.write_rows(p, rows, FIELDS_V2)
+            _, _, errors = inspect_session(p); self.assertEqual(errors, [])
+            rows[10][11] = 490; self.write_rows(p, rows, FIELDS_V2)
+            _, _, errors = inspect_session(p); self.assertTrue(any('gyro saturation' in e for e in errors))
+            m.update(schema=1, gyro_range_dps=250); (p / 'metadata.json').write_text(json.dumps(m))
+            self.write_rows(p, [row[:14] for row in rows], FIELDS)
+            _, _, errors = inspect_session(p); self.assertTrue(any('lacks freshness' in e for e in errors))
 if __name__ == '__main__': unittest.main()

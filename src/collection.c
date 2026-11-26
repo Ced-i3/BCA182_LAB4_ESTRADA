@@ -54,7 +54,7 @@ static void sample_task(void *unused) {
             status = imu_read_fresh(&sample);
             if (status == SENSOR_OK) {
                 for (unsigned i=0; i<3; ++i) {
-                    rec.accel_mg[i] = (int32_t)sample.accel[i] * 1000 / 16384;
+                    rec.accel_mg[i] = imu_accel_mg(sample.accel[i]);
                     rec.gyro_mdps[i] = imu_gyro_mdps(sample.gyro[i]);
                 }
             } else if (status != SENSOR_NOT_READY) { ready = 0; }
@@ -81,11 +81,11 @@ static void sample_task(void *unused) {
 }
 static void log_task(void *unused) {
     (void)unused; record_t r; char line[180];
-    static const char header[] = "#SMARTGUARD,2,50,500,100,4,4,9\r\n";
+    static const char header[] = "#SMARTGUARD,3,50,1000,4,100,4,4,9\r\n";
     if (HAL_UART_Transmit(serial, (const uint8_t *)header, sizeof header-1, 100) != HAL_OK) ++uart_errors;
     for (;;) {
         if (xQueueReceive(samples, &r, portMAX_DELAY) != pdPASS) continue;
-        int n = snprintf(line, sizeof line, "S,%lu,%lu,%lu,%lu,%lu,%lu,%u,%u,%ld,%ld,%ld,%ld,%ld,%ld,2,500,100,4,4,9,%lu\r\n",
+        int n = snprintf(line, sizeof line, "S,%lu,%lu,%lu,%lu,%lu,%lu,%u,%u,%ld,%ld,%ld,%ld,%ld,%ld,3,1000,100,4,4,9,%lu,4\r\n",
             (unsigned long)r.seq,(unsigned long)r.start_ms,(unsigned long)r.read_ms,(unsigned long)r.late_ms,
             (unsigned long)r.missed,(unsigned long)r.dropped,(unsigned)r.status,(unsigned)r.who,
             (long)r.accel_mg[0],(long)r.accel_mg[1],(long)r.accel_mg[2],

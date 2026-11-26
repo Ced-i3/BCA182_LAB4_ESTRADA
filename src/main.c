@@ -86,7 +86,7 @@ static void sensor_task(void *arg) {
         if (imu_ready) { is = imu_read(&imu); if (is != SENSOR_OK) imu_ready = 0; }
         if (ap_ready) { as = optical_read(&optical); if (as != SENSOR_OK && as != SENSOR_OVERFLOW) ap_ready = 0; }
         if (is == SENSOR_OK && imu_ready) {
-            fixed3(ax, sizeof ax, (int32_t)imu.accel[0]*1000/16384); fixed3(ay, sizeof ay, (int32_t)imu.accel[1]*1000/16384); fixed3(az, sizeof az, (int32_t)imu.accel[2]*1000/16384);
+            fixed3(ax, sizeof ax, imu_accel_mg(imu.accel[0])); fixed3(ay, sizeof ay, imu_accel_mg(imu.accel[1])); fixed3(az, sizeof az, imu_accel_mg(imu.accel[2]));
             fixed3(gx, sizeof gx, imu_gyro_mdps(imu.gyro[0])); fixed3(gy, sizeof gy, imu_gyro_mdps(imu.gyro[1])); fixed3(gz, sizeof gz, imu_gyro_mdps(imu.gyro[2]));
             snprintf(linebuf, sizeof linebuf, "t_ms=%lu dt_ms=%lu IMU who=0x%02X accel_g=%s,%s,%s gyro_dps=%s,%s,%s\r\n", (unsigned long)(now * portTICK_PERIOD_MS), elapsed, who, ax, ay, az, gx, gy, gz);
         } else snprintf(linebuf, sizeof linebuf, "t_ms=%lu dt_ms=%lu IMU invalid=%s who=0x%02X\r\n", (unsigned long)(now * portTICK_PERIOD_MS), elapsed, sensor_status_name(is), who);

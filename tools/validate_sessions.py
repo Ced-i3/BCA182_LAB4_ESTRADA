@@ -6,7 +6,7 @@ import hashlib
 import math
 import sys
 from pathlib import Path
-from capture_session import FIELDS, FIELDS_V2, LABELS
+from capture_session import FIELDS, FIELDS_V2, FIELDS_V3, LABELS
 
 WINDOW_SAMPLES = 100
 
@@ -17,19 +17,23 @@ def inspect_session(path):
         with (path / 'samples.csv').open(newline='', encoding='utf-8-sig') as f:
             reader = csv.DictReader(f)
             header = tuple(reader.fieldnames or ())
-            if header not in (FIELDS, FIELDS_V2):
+            if header not in (FIELDS, FIELDS_V2, FIELDS_V3):
                 raise ValueError('unexpected CSV header')
             rows = list(reader)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         return None, 0, [f'{path}: {exc}']
     required = ('session_id', 'trial_id', 'started_utc', 'ended_utc')
     if not all(meta.get(k) for k in required): errors.append('missing session metadata')
-    if meta.get('schema') not in (1, 2) or meta.get('label') not in LABELS or meta.get('split') not in ('train', 'test'):
+    schema = meta.get('schema')
+    if schema not in (1, 2, 3) or meta.get('label') not in LABELS or meta.get('split') not in ('train', 'test'):
         errors.append('invalid schema, label or split')
-    if meta.get('schema') != 2 or header != FIELDS_V2:
-        errors.append('legacy recording lacks freshness evidence; cannot accept for training')
-    if meta.get('schema') == 2 and meta.get('gyro_range_dps') != 500:
-        errors.append('invalid gyro range metadata')
+    expected_headers = {1: FIELDS, 2: FIELDS_V2, 3: FIELDS_V3}
+    ranges = {1: (250, 2), 2: (500, 2), 3: (1000, 4)}
+    gyro_range, accel_range = ranges.get(schema, (0, 0))
+    if header != expected_headers.get(schema): errors.append('schema and CSV header mismatch')
+    if schema == 1: errors.append('legacy recording lacks freshness evidence; cannot accept for training')
+    if schema in ranges and (meta.get('gyro_range_dps') != gyro_range or meta.get('accel_range_g') != accel_range):
+        errors.append('invalid range metadata for schema')
     if meta.get('nominal_rate_hz') != 50 or meta.get('window_seconds') != 2:
         errors.append('unexpected rate or window size')
     if not meta.get('complete') or meta.get('rows') != len(rows): errors.append('incomplete capture or row count mismatch')
@@ -41,19 +45,21 @@ def inspect_session(path):
             ints = [int(row[k]) for k in FIELDS[:8]]
             vals = [float(row[k]) for k in FIELDS[8:]]
             seq, t, read, late, missed, dropped, status, who = ints
-            if header == FIELDS_V2:
+            if header in (FIELDS_V2, FIELDS_V3):
                 config = tuple(int(row[k]) for k in FIELDS_V2[14:20])
                 uart_errors = int(row['uart_errors'])
-                if config != (2, 500, 100, 4, 4, 9): raise ValueError('invalid firmware configuration')
+                expected_config = (schema, gyro_range, 100, 4, 4, 9)
+                if config != expected_config or (header == FIELDS_V3 and int(row['accel_range_g']) != accel_range):
+                    raise ValueError('invalid firmware configuration')
                 if uart_errors < 0: raise ValueError('invalid UART counter')
             reads.append(read); lates.append(late)
             prior = previous
             if prior: intervals.append(t - prior[1])
-            previous = (seq, t, missed, dropped, uart_errors if header == FIELDS_V2 else 0)
-            if any(not math.isfinite(v) for v in vals) or any(abs(v) > 2.01 for v in vals[:3]) or any(abs(v) > 501 for v in vals[3:]):
+            previous = (seq, t, missed, dropped, uart_errors if header in (FIELDS_V2, FIELDS_V3) else 0)
+            if any(not math.isfinite(v) for v in vals) or any(abs(v) > accel_range * 1.01 for v in vals[:3]) or any(abs(v) > gyro_range * 1.01 for v in vals[3:]):
                 raise ValueError('nonfinite or out-of-range sensor value')
-            if any(abs(v) >= 490 for v in vals[3:]): raise ValueError('gyro saturation or near saturation')
-            if any(abs(v) >= 1.96 for v in vals[:3]): raise ValueError('accelerometer saturation or near saturation')
+            if any(abs(v) >= gyro_range * 0.98 for v in vals[3:]): raise ValueError('gyro saturation or near saturation')
+            if any(abs(v) >= accel_range * 0.98 for v in vals[:3]): raise ValueError('accelerometer saturation or near saturation')
             if min(seq, t, read, late, missed, dropped) < 0: raise ValueError('negative counter or timing value')
             if status != 0 or who not in (0xAF, 0xAE): raise ValueError('sensor status or identity invalid')
             if read >= 20 or late > 2: raise ValueError('read exceeded period or lateness exceeded 2 ms')
@@ -61,7 +67,7 @@ def inspect_session(path):
                 ps, pt, pm, pd, pu = prior
                 if seq != ps + 1 or not 18 <= t - pt <= 22: raise ValueError('missing sample or interval outside 18–22 ms')
                 if missed != pm or dropped != pd: raise ValueError('missed or dropped sample counter changed')
-                if header == FIELDS_V2 and uart_errors != pu: raise ValueError('UART error counter changed')
+                if header in (FIELDS_V2, FIELDS_V3) and uart_errors != pu: raise ValueError('UART error counter changed')
         except (ValueError, TypeError, KeyError) as exc:
             errors.append(f'row {index}: {exc}')
             if len(errors) >= 20: errors.append('further errors omitted'); break
