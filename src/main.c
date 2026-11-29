@@ -7,6 +7,9 @@
 #ifdef SMARTGUARD_COLLECTION
 #include "collection.h"
 #endif
+#ifdef SMARTGUARD_INFERENCE
+#include "edge_runtime.h"
+#endif
 
 static UART_HandleTypeDef uart;
 void xPortSysTickHandler(void);
@@ -41,7 +44,7 @@ static void peripherals_init(void) {
     if (HAL_UART_Init(&uart) != HAL_OK) fail();
     sensor_bus_init();
 }
-#ifndef SMARTGUARD_COLLECTION
+#if !defined(SMARTGUARD_COLLECTION) && !defined(SMARTGUARD_INFERENCE)
 static TaskHandle_t heartbeat_handle, button_handle, sensor_handle;
 static volatile uint8_t button_state;
 static void heartbeat_task(void *arg) {
@@ -112,6 +115,8 @@ int main(void) {
     HAL_Init(); clock_init(); peripherals_init();
 #ifdef SMARTGUARD_COLLECTION
     collection_start(&uart);
+#elif defined(SMARTGUARD_INFERENCE)
+    edge_runtime_start(&uart);
 #else
     if (xTaskCreate(heartbeat_task, "heartbeat", 256, NULL, 1, &heartbeat_handle) != pdPASS ||
         xTaskCreate(button_task, "buttons", 256, NULL, 2, &button_handle) != pdPASS ||

@@ -84,7 +84,9 @@ def portable_predict(tree, x):
     for sample in x:
         node = 0
         while tree['left'][node] != -1:
-            node = tree['left'][node] if sample[tree['feature'][node]] <= tree['threshold'][node] else tree['right'][node]
+            # Promote the float32 input to Python float before comparing with the
+            # stored double threshold, matching scikit-learn's tree semantics.
+            node = tree['left'][node] if float(sample[tree['feature'][node]]) <= tree['threshold'][node] else tree['right'][node]
         output.append(tree['class_index'][node])
     return np.asarray(output)
 

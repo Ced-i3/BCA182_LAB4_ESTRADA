@@ -16,6 +16,8 @@ The baseline uses two thresholds on mean gyro magnitude: below the lower thresho
 
 ## Held-out results
 
+**Phase 5 comparator note:** The original Python portable evaluator used a NumPy float32 comparison that can round a stored double threshold to float32. The helper was later corrected to promote the feature before comparison, matching the documented tree semantics. The following archived held-out figures were produced by the original helper and have not been recomputed after that correction; differences are possible for inputs immediately adjacent to a threshold. No model thresholds or training data were changed.
+
 Rows are true classes and columns predicted classes, in order STATIONARY, MINOR_DISTURBANCE, SIGNIFICANT_MOVEMENT. Counts are windows, not independent events.
 
 | Model | Confusion matrix rows | Accuracy | Macro F1 |
