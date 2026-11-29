@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "window_samples": 100,
+  "nominal_rate_hz": 50,
+  "train_class_counts": {
+    "STATIONARY": 48,
+    "MINOR_DISTURBANCE": 40,
+    "SIGNIFICANT_MOVEMENT": 40
+  },
+  "test_class_counts": {
+    "STATIONARY": 24,
+    "MINOR_DISTURBANCE": 16,
+    "SIGNIFICANT_MOVEMENT": 16
+  },
+  "sessions": [
+    {
+      "session": "train_01",
+      "class": "MINOR_DISTURBANCE",
+      "split": "train",
+      "accepted_windows": 0,
+      "excluded_windows": 12
+    },
+    {
+      "session": "train_02",
+      "class": "MINOR_DISTURBANCE",
+      "split": "train",
+      "accepted_windows": 10,
+      "excluded_windows": 2
+    },
+    {
+      "session": "train_03",
+      "class": "MINOR_DISTURBANCE",
+      "split": "train",
+      "accepted_windows": 10,
+      "excluded_windows": 2
+    },
+    {
+      "session": "train_04",
+      "class": "MINOR_DISTURBANCE",
+      "split": "train",
+      "accepted_windows": 10,
+      "excluded_windows": 2
+    },
+    {
+      "session": "train_05",
+      "class": "MINOR_DISTURBANCE",
+      "split": "train",
+      "accepted_windows": 10,
+      "excluded_windows": 2
+    },
+    {
+      "session": "train_06",
+      "class": "SIGNIFICANT_MOVEMENT",
+      "split": "train",
+      "accepted_windows": 10,
+      "excluded_windows": 2
+    },
+    {
+      "session": "train_07",
+      "class": "SIGNIFICANT_MOVEMENT",
+      "split": "train",
+      "accepted_windows": 10,
+      "excluded_windows": 2
+    },
+    {
+      "session": "train_08",
+      "class": "SIGNIFICANT_MOVEMENT",
+      "split": "train",
+      "accepted_windows": 10,
+      "excluded_windows": 2
+    },
+    {
+      "session": "train_09",
+      "class": "SIGNIFICANT_MOVEMENT",
+      "split": "train",
+      "accepted_windows": 10,
+      "excluded_windows": 2
+    },
+    {
+      "session": "train_10",
+      "class": "STATIONARY",
+      "split": "train",
+      "accepted_windows": 12,
+      "excluded_windows": 0
+    },
+    {
+      "session": "train_11",
+      "class": "STATIONARY",
+      "split": "train",
+      "accepted_windows": 12,
+      "excluded_windows": 0
+    },
+    {
+      "session": "train_12",
+      "class": "STATIONARY",
+      "split": "train",
+      "accepted_windows": 12,
+      "excluded_windows": 0
+    },
+    {
+      "session": "train_13",
+      "class": "STATIONARY",
+      "split": "train",
+      "accepted_windows": 12,
+      "excluded_windows": 0
+    },
+    {
+      "session": "test_01",
+      "class": "MINOR_DISTURBANCE",
+      "split": "test",
+      "accepted_windows": 0,
+      "excluded_windows": 12
+    },
+    {
+      "session": "test_02",
+      "class": "MINOR_DISTURBANCE",
+      "split": "test",
+      "accepted_windows": 8,
+      "excluded_windows": 2
+    },
+    {
+      "session": "test_03",
+      "class": "MINOR_DISTURBANCE",
+      "split": "test",
+      "accepted_windows": 8,
+      "excluded_windows": 2
+    },
+    {
+      "session": "test_04",
+      "class": "SIGNIFICANT_MOVEMENT",
+      "split": "test",
+      "accepted_windows": 8,
+      "excluded_windows": 2
+    },
+    {
+      "session": "test_05",
+      "class": "SIGNIFICANT_MOVEMENT",
+      "split": "test",
+      "accepted_windows": 8,
+      "excluded_windows": 2
+    },
+    {
+      "session": "test_06",
+      "class": "STATIONARY",
+      "split": "test",
+      "accepted_windows": 12,
+      "excluded_windows": 0
+    },
+    {
+      "session": "test_07",
+      "class": "STATIONARY",
+      "split": "test",
+      "accepted_windows": 12,
+      "excluded_windows": 0
+    }
+  ],
+  "note": "Anonymous aliases only; benchmark sessions omitted; zero accepted means excluded session."
+}

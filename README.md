@@ -28,4 +28,6 @@ For the separate 50 Hz collection build, host tools, and private recording proce
 
 Phase 3A's ±500 °/s and ±2 g collection firmware failed its movement benchmark at the sensor limits. The ±1000 °/s and ±4 g revision subsequently passed stationary and realistic-handling benchmarks; see the [verification report](docs/Phase3A_Range_Verification.md) for measurements and remaining limitations.
 
+Phase 4 trained a small decision tree and threshold baseline on the reviewed private dataset. See the [training report](docs/Phase4_Training_Report.md) and [feature specification](docs/ML_Feature_Specification.md). The model has not been ported to or tested on the STM32.
+
 Sources: [RT-Thread Spark BSP](https://github.com/RT-Thread/rt-thread/blob/master/bsp/stm32/stm32f407-rt-spark/README_EN.md), [board BSP sensor configuration](https://github.com/RT-Thread/rt-thread/blob/master/bsp/stm32/stm32f407-rt-spark/board/Kconfig), [Spark schematic](https://www.rt-thread.org/document/site/rt-thread-version/rt-thread-standard/hw-board/spark-1/SCH_Spark-1_V1_0.pdf).
