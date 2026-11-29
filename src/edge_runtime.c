@@ -6,6 +6,9 @@
 #include "task.h"
 #include "queue.h"
 #include <stdio.h>
+#ifdef SMARTGUARD_PRODUCT
+#include "product_control.h"
+#endif
 
 #define SAMPLE_PERIOD pdMS_TO_TICKS(20)
 #define SAMPLE_QUEUE_LENGTH 64U
@@ -66,6 +69,9 @@ static void acquire(void *arg) {
     }
 }
 static void publish(edge_result_t *r) {
+#ifdef SMARTGUARD_PRODUCT
+    product_control_publish(r->prediction);
+#endif
     r->sample_drops = sample_drops; r->missed_slots = missed_slots; r->result_drops = result_drops;
     if (xQueueSend(results, r, 0) != pdPASS) ++result_drops;
 }
@@ -124,6 +130,13 @@ static void logger(void *arg) {
             n = snprintf(line, sizeof line, "T,%lu,%lu\r\n", (unsigned long)r.window_seq, (unsigned long)feedback_us);
             if (n <= 0 || n >= (int)sizeof line || HAL_UART_Transmit(serial, (const uint8_t *)line, (uint16_t)n, 100) != HAL_OK) ++uart_errors;
         }
+#ifdef SMARTGUARD_PRODUCT
+        uint32_t status = product_control_snapshot();
+        if (status & (1UL << 16)) {
+            n = snprintf(line, sizeof line, "S,%lu,%lu\r\n", (unsigned long)(status & 0xffU), (unsigned long)((status >> 8) & 0xffU));
+            if (n <= 0 || n >= (int)sizeof line || HAL_UART_Transmit(serial, (const uint8_t *)line, (uint16_t)n, 100) != HAL_OK) ++uart_errors;
+        }
+#endif
     }
 }
 void edge_runtime_start(UART_HandleTypeDef *uart) {

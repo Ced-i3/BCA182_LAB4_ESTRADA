@@ -10,6 +10,10 @@
 #ifdef SMARTGUARD_INFERENCE
 #include "edge_runtime.h"
 #endif
+#ifdef SMARTGUARD_PRODUCT
+#include "product_control.h"
+#include "product_lcd.h"
+#endif
 
 static UART_HandleTypeDef uart;
 void xPortSysTickHandler(void);
@@ -116,6 +120,10 @@ int main(void) {
 #ifdef SMARTGUARD_COLLECTION
     collection_start(&uart);
 #elif defined(SMARTGUARD_INFERENCE)
+#ifdef SMARTGUARD_PRODUCT
+    product_control_start();
+    product_lcd_start();
+#endif
     edge_runtime_start(&uart);
 #else
     if (xTaskCreate(heartbeat_task, "heartbeat", 256, NULL, 1, &heartbeat_handle) != pdPASS ||
