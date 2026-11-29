@@ -1,6 +1,14 @@
 # Phase 5 on-device inference diagnostics
 
-The `inference` environment is separate from the existing `black_f407zg` and `collection` environments. It is implemented but has **not** been flashed or physically tested. It does not operate the alarm, RGB matrix, LCD or buzzer. Build with `pio run -e inference`; upload only after explicit authorization with `pio run -e inference -t upload`.
+The `inference` environment is separate from the existing `black_f407zg` and `collection` environments. It has been flashed and physically exercised as described below. It does not operate the alarm, RGB matrix, LCD or buzzer. Build with `pio run -e inference`; upload only after explicit authorization with `pio run -e inference -t upload`.
+
+## Communication recovery and short physical checks
+
+On 2026-11-29, COM4 resumed on opening at 115200 baud with DTR and RTS requested low: 10 consecutive paired inference/timing records in 20 seconds. Concurrent non-halting SWD snapshots showed a running scheduler, increasing RTOS tick, and progressing queue pointers. No reset was observed during those snapshots; whether one occurred earlier is unknown. The original interruption has not been explained or permanently fixed. No intentional reset or firmware upload was performed.
+
+A separate 120-second serial stability capture contained 60 consecutive valid paired executions, with zero reported invalid windows, sample or result drops, gap events, missed slots or UART errors. Median, p95 and maximum computation time were 1.6325, 1.6335 and 1.6338 ms respectively; median and p95 last-sample-to-result were both 6 ms and last-sample-to-UART-completion both 13 ms (1 ms tick resolution). Minimum free heap was 6648 bytes; acquisition, inference and logger stack high-water marks were 444, 569 and 288 words. The approximately two-second window collection time is additional. Physical activity in this stability capture was not annotated.
+
+Three separate approximately 30-second physical checks each produced 15 predictions. The operator confirmed the actions; the first and last windows of each capture were excluded as transitions. The remaining 13 stationary, 13 minor-disturbance and 13 significant-movement windows all matched their respective performed class, with no reported fault counters or sequence gaps. These short checks do not establish general reliability, nor replace the held-out Python evaluation or the required independent final product trials. The frozen model relies on board orientation and two acceleration-axis features. Private logs remain Git-ignored.
 
 ## Frozen model and input
 
