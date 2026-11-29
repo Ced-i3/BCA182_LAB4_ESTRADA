@@ -31,6 +31,7 @@ class ValidationTests(unittest.TestCase):
         path = Path(root)
         meta = dict(schema=3, gyro_range_dps=1000, accel_range_g=4, session_id='session', trial_id='trial', started_utc='2026-01-01T00:00:00Z', ended_utc='2026-01-01T00:00:02Z', label='STATIONARY', split='train', nominal_rate_hz=50, window_seconds=2, complete=True, rows=100)
         (path / 'metadata.json').write_text(json.dumps(meta))
+        (path / 'window_review.json').write_text(json.dumps(dict(reviewed=True, total_windows=1, accepted_windows=[1])))
         rows = [[i, i*20, 5, 0, 0, 0, 0, 175, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 3, 1000, 100, 4, 4, 9, 0, 4] for i in range(100)]
         self.write_rows(path, rows)
         return path, rows
@@ -99,6 +100,41 @@ class ValidationTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn('benchmark: excluded', result.stdout)
                 self.assertIn('STATIONARY train: 0 valid windows', result.stdout)
+    def test_missing_or_excluded_review_never_counts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p, _ = self.make_session(tmp)
+            review = p / 'window_review.json'; review.unlink()
+            validator = str(Path(__file__).resolve().parents[1] / 'tools' / 'validate_sessions.py')
+            result = subprocess.run([sys.executable, validator, str(p)], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0); self.assertIn('label review required', result.stdout)
+            review.write_text(json.dumps(dict(reviewed=True, total_windows=1, accepted_windows=[])))
+            result = subprocess.run([sys.executable, validator, str(p)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0); self.assertIn('0 accepted, 1 excluded', result.stdout)
+            self.assertIn('STATIONARY train: 0 valid windows', result.stdout)
+    def test_invalid_session_does_not_poison_duplicate_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            one = Path(tmp) / 'invalid'; two = Path(tmp) / 'valid'; one.mkdir(); two.mkdir()
+            self.make_session(one); self.make_session(two)
+            meta = json.loads((one / 'metadata.json').read_text()); meta['complete'] = False
+            (one / 'metadata.json').write_text(json.dumps(meta))
+            meta = json.loads((two / 'metadata.json').read_text()); meta.update(session_id='other', trial_id='other')
+            (two / 'metadata.json').write_text(json.dumps(meta))
+            validator = str(Path(__file__).resolve().parents[1] / 'tools' / 'validate_sessions.py')
+            result = subprocess.run([sys.executable, validator, str(one), str(two)], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(f'{two}: 1 complete non-overlapping windows; PASS', result.stdout)
+            self.assertIn('STATIONARY train: 1 valid windows', result.stdout)
+    def test_review_cli_preserves_existing_review(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p, _ = self.make_session(tmp)
+            review = p / 'window_review.json'; original = review.read_text()
+            script = str(Path(__file__).resolve().parents[1] / 'tools' / 'review_session.py')
+            result = subprocess.run([sys.executable, script, str(p), '--accept', 'none'], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0); self.assertEqual(review.read_text(), original)
+            review.unlink()
+            result = subprocess.run([sys.executable, script, str(p), '--accept', 'none'], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(review.read_text())['accepted_windows'], [])
     def test_legacy_ranges_and_freshness(self):
         with tempfile.TemporaryDirectory() as tmp:
             p, rows = self.make_session(tmp)

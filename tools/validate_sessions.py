@@ -76,6 +76,16 @@ def inspect_session(path):
         encoded = '\n'.join(','.join(row.get(k, '') for k in FIELDS[8:]) for row in rows[i:i+WINDOW_SAMPLES]).encode()
         fingerprints.append(hashlib.sha256(encoded).hexdigest())
     meta['_window_hashes'] = fingerprints
+    review_path = path / 'window_review.json'
+    if review_path.exists():
+        try:
+            review = json.loads(review_path.read_text(encoding='utf-8'))
+            accepted = review.get('accepted_windows')
+            if review.get('reviewed') is not True or review.get('total_windows') != len(fingerprints) or not isinstance(accepted, list) or any(type(i) is not int or i < 1 or i > len(fingerprints) for i in accepted) or len(set(accepted)) != len(accepted):
+                raise ValueError('invalid window review')
+            meta['_accepted_windows'] = accepted
+        except (OSError, ValueError, AttributeError) as exc:
+            errors.append(f'invalid window review: {exc}')
     if intervals and reads and lates:
         mean = sum(intervals) / len(intervals)
         meta['_timing'] = {'interval_min_ms': min(intervals), 'interval_max_ms': max(intervals), 'interval_mean_ms': mean, 'rate_hz': 1000 / mean if mean > 0 else 0, 'max_jitter_ms': max(abs(d - 20) for d in intervals), 'read_max_ms': max(reads), 'late_max_ms': max(lates)}
@@ -93,17 +103,25 @@ def main():
             key = (meta.get('label'), meta.get('split'))
             sid, trial = meta.get('session_id'), meta.get('trial_id')
             benchmark = meta.get('purpose') == 'benchmark' or (isinstance(trial, str) and 'benchmark' in trial.lower())
+            accepted = meta.get('_accepted_windows')
+            if not benchmark and accepted is None:
+                errors.append('window label review required before dataset acceptance')
             if sid in ids: errors.append('duplicate session ID')
             ids.add(sid)
             if trial in trials: errors.append('duplicate trial ID (trials must be independent)')
             trials[trial] = key
-            for digest in meta.get('_window_hashes', []):
-                if digest in seen_windows and seen_windows[digest] != sid:
-                    errors.append('duplicate window found in another session')
-                    break
-                seen_windows[digest] = sid
-            if not errors and key in totals and not benchmark: totals[key] += windows
+            hashes = meta.get('_window_hashes', [])
+            selected_hashes = [hashes[i-1] for i in (accepted or [])]
+            if not errors:
+                for digest in selected_hashes:
+                    if digest in seen_windows and seen_windows[digest] != sid:
+                        errors.append('duplicate window found in another session')
+                        break
+            if not errors:
+                for digest in selected_hashes: seen_windows[digest] = sid
+            if not errors and key in totals and not benchmark: totals[key] += len(accepted)
         print(f'{path}: {windows} complete non-overlapping windows; ' + ('PASS' if not errors else 'FAIL'))
+        if meta and not benchmark and accepted is not None: print(f'  label review: {len(accepted)} accepted, {windows - len(accepted)} excluded')
         if meta and benchmark: print('  benchmark: excluded from dataset minimum counts')
         if meta and meta.get('_timing'): print('  timing:', meta['_timing'])
         for error in errors: print('  ' + error)

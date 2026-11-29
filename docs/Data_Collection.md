@@ -39,10 +39,33 @@ Example (repeat with distinct anonymous trial IDs and `--split test` for held-ou
 python tools/capture_session.py --port COM4 --label MINOR_DISTURBANCE --split train --trial minor_train_01 --seconds 22
 ```
 
-Run validation on all intended session folders together to detect repeated IDs/trials and byte-identical windows, e.g. in PowerShell:
+Every dataset session must have a private `window_review.json`, created after the operator reviews the 1-based, non-overlapping windows. An unreviewed session contributes no windows. For example, after confirming that only windows 2 through 9 match the preassigned label:
 
 ```
-python tools/validate_sessions.py --require-minimums (Get-ChildItem data/sessions -Directory | ForEach-Object { $_.FullName })
+python tools/review_session.py data/sessions/<session-id> --accept 2,3,4,5,6,7,8,9
+```
+
+Use `--accept none` to exclude the entire session. Never infer an action label solely from technical validation; exclude uncertain windows. Review files are private and are not overwritten by this command. The validator currently rejects an entire session on a technical error, even if only one window is affected. Incomplete trailing windows are ignored.
+
+Run validation on the intended dataset sessions together to detect repeated IDs/trials and byte-identical accepted windows. The following example selects the trial prefixes used for the current dataset and omits benchmark sessions:
+
+```
+$sessions = @(Get-ChildItem data/sessions -Directory | Where-Object { $m = Get-Content -Raw (Join-Path $_.FullName 'metadata.json') | ConvertFrom-Json; $m.trial_id -match '^(stationary|minor|significant)_(train|test)_' } | ForEach-Object { $_.FullName })
+python tools/validate_sessions.py --require-minimums @sessions
 ```
 
 Validation counts only sessions that pass; incomplete trailing windows are ignored. Different trial IDs are an operator assertion, not proof of independence; byte-hash checks cannot detect near duplicates or leakage from adjacent trials. Manually enforce separation and review action labels. Only accepted sessions should be used later. The scripts create no training data by themselves and do not train a model.
+
+## Phase 3B reviewed collection
+
+The current private schema 3 dataset has the following reviewed counts. Each contributing session is a distinct recording and trial ID; this does not prove statistical independence.
+
+| Class | Training windows / sessions | Test windows / sessions |
+| --- | ---: | ---: |
+| STATIONARY | 48 / 4 | 24 / 2 |
+| MINOR_DISTURBANCE | 40 / 4 | 16 / 2 |
+| SIGNIFICANT_MOVEMENT | 40 / 4 | 16 / 2 |
+
+The aggregate has 184 accepted and 48 excluded complete windows across 20 recorded session attempts, including two fully excluded minor-disturbance attempts. One was uncertain; the other was preassigned minor disturbance but the operator later reported that the item was stationary. Its original label, raw data and review correction are retained privately; none of its windows are counted. Benchmark recordings are excluded. Counts are based on operator review and technical checks, not independent observation of every label.
+
+The reviewed dataset's 23,220 rows all reported sensor status 0, missed/drop/UART counters 0, 20 ms between successive recorded samples, maximum 5 ms read time and maximum 0 ms lateness on the 1 ms device tick. These figures do not establish exact physical timing or conversion rate. Movement test sessions were recorded on a different date from their training sessions; stationary train and test sessions were collected on the same date close together. Actual independence, varied conditions and near-duplicate avoidance cannot be proved by identifiers or exact-window hashes. Gather more varied trials before making broad generalization claims. No model has been trained or evaluated from these counts.
