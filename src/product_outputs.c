@@ -14,6 +14,8 @@ static volatile uint8_t dma_done, dma_failed;
 static uint8_t busy, buzzer_on;
 static TickType_t started;
 static int last_color = -1;
+static unsigned output_error;
+unsigned product_outputs_error(void) { return output_error; }
 
 void DMA1_Stream5_IRQHandler(void) { HAL_DMA_IRQHandler(&matrix_dma); }
 void HAL_TIM_PWM_PulseFinishedCallback(TIM_HandleTypeDef *htim) {
@@ -60,17 +62,18 @@ int product_outputs_init(void) {
 int product_outputs_update(security_state_t state, unsigned phase) {
     if (busy && (dma_done || dma_failed || (xTaskGetTickCount() - started) > pdMS_TO_TICKS(100))) {
         int ok = dma_done && !dma_failed;
+        int failed = dma_failed;
         HAL_TIM_PWM_Stop_DMA(&matrix_timer, TIM_CHANNEL_2);
         __HAL_TIM_SET_COMPARE(&matrix_timer, TIM_CHANNEL_2, 0);
         busy = 0; dma_done = dma_failed = 0;
-        if (!ok) return 0;
+        if (!ok) { output_error = failed ? 2U : 1U; return 0; }
     }
     int alarm = state == SECURITY_ALARM;
     if (alarm && !buzzer_on) {
-        if (HAL_TIMEx_PWMN_Start(&buzzer_timer, TIM_CHANNEL_2) != HAL_OK) return 0;
+        if (HAL_TIMEx_PWMN_Start(&buzzer_timer, TIM_CHANNEL_2) != HAL_OK) { output_error = 3; return 0; }
         buzzer_on = 1;
     } else if (!alarm && buzzer_on) {
-        if (HAL_TIMEx_PWMN_Stop(&buzzer_timer, TIM_CHANNEL_2) != HAL_OK) return 0;
+        if (HAL_TIMEx_PWMN_Stop(&buzzer_timer, TIM_CHANNEL_2) != HAL_OK) { output_error = 4; return 0; }
         buzzer_on = 0;
     }
     /* Steady red distinguishes a fault from a disarmed, unlit unit. */
@@ -83,7 +86,7 @@ int product_outputs_update(security_state_t state, unsigned phase) {
         for (unsigned i = 0; i < LEDS * 24U; ++i)
             frame[i] = (grb & (1UL << (23U - i % 24U))) ? 74U : 30U;
         for (unsigned i = LEDS * 24U; i < FRAME_WORDS; ++i) frame[i] = 0;
-        if (HAL_TIM_PWM_Start_DMA(&matrix_timer, TIM_CHANNEL_2, (uint32_t *)frame, FRAME_WORDS) != HAL_OK) return 0;
+        if (HAL_TIM_PWM_Start_DMA(&matrix_timer, TIM_CHANNEL_2, (uint32_t *)frame, FRAME_WORDS) != HAL_OK) { output_error = 5; return 0; }
         busy = 1; started = xTaskGetTickCount(); last_color = color;
     }
     return 1;

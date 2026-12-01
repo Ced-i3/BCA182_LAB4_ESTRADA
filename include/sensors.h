@@ -5,6 +5,8 @@
 typedef enum { SENSOR_OK, SENSOR_NACK, SENSOR_TIMEOUT, SENSOR_BUS_STUCK, SENSOR_ID, SENSOR_CONFIG, SENSOR_OVERFLOW, SENSOR_NOT_READY } sensor_status_t;
 typedef struct { int16_t accel[3]; int16_t gyro[3]; } imu_sample_t;
 typedef struct { uint16_t light_raw; uint16_t proximity_raw; uint8_t object; } optical_sample_t;
+typedef struct { uint32_t attempts, successes, failures; uint8_t sda, scl; } sensor_recovery_stats_t;
+sensor_recovery_stats_t sensor_recovery_stats(void);
 void sensor_bus_init(void);
 sensor_status_t imu_init(uint8_t *who);
 sensor_status_t imu_read(imu_sample_t *sample);

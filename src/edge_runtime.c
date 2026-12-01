@@ -26,13 +26,20 @@ static QueueHandle_t samples, results;
 static TaskHandle_t acquisition_handle, inference_handle, logger_handle;
 static UART_HandleTypeDef *serial;
 static volatile uint32_t sample_drops, missed_slots, result_drops;
+#ifdef SMARTGUARD_PRODUCT
+static volatile uint32_t imu_diag_phase, imu_diag_status;
+#endif
 static void halt(void) { __disable_irq(); for (;;) {} }
 static int near_limit(int32_t v, int32_t limit) { return v <= -limit || v >= limit; }
 static void acquire(void *arg) {
     (void)arg; uint32_t seq = 0; uint8_t who; TickType_t previous_tick = 0; int have_previous_tick = 0;
+    uint32_t recovery_epoch = sensor_recovery_stats().successes;
     sensor_status_t init;
     do {
         init = imu_init(&who);
+#ifdef SMARTGUARD_PRODUCT
+        imu_diag_phase = 1; imu_diag_status = (uint32_t)init;
+#endif
         if (init != SENSOR_OK) {
             edge_sample_t fault = {0}; fault.seq = seq++; fault.start_tick = xTaskGetTickCount();
             if (xQueueSend(samples, &fault, 0) != pdPASS) ++sample_drops;
@@ -51,6 +58,10 @@ static void acquire(void *arg) {
         edge_sample_t item = {0}; imu_sample_t raw;
         item.seq = seq++; item.start_tick = (uint32_t)now;
         sensor_status_t status = imu_read_fresh(&raw);
+        uint32_t current_recovery_epoch = sensor_recovery_stats().successes;
+#ifdef SMARTGUARD_PRODUCT
+        imu_diag_phase = 2; imu_diag_status = (uint32_t)status;
+#endif
         if (status == SENSOR_OK) {
             TickType_t interval = now - previous_tick;
             item.valid = (late <= (int32_t)pdMS_TO_TICKS(2) && (!have_previous_tick || (interval >= pdMS_TO_TICKS(18) && interval <= pdMS_TO_TICKS(22))));
@@ -60,10 +71,16 @@ static void acquire(void *arg) {
             item.ax = (int16_t)imu_accel_mg(raw.accel[0]); item.az = (int16_t)imu_accel_mg(raw.accel[2]);
         }
         if ((xTaskGetTickCount() - now) >= SAMPLE_PERIOD) item.valid = 0;
+        if (current_recovery_epoch != recovery_epoch) item.valid = 0;
+        recovery_epoch = current_recovery_epoch;
         previous_tick = now; have_previous_tick = 1;
         if (xQueueSend(samples, &item, 0) != pdPASS) ++sample_drops;
         if (status != SENSOR_OK && status != SENSOR_NOT_READY) {
-            do { vTaskDelay(pdMS_TO_TICKS(2000)); init = imu_init(&who); } while (init != SENSOR_OK);
+            do { vTaskDelay(pdMS_TO_TICKS(2000)); init = imu_init(&who);
+#ifdef SMARTGUARD_PRODUCT
+                imu_diag_phase = 1; imu_diag_status = (uint32_t)init;
+#endif
+            } while (init != SENSOR_OK);
             /* A discontinuity is observable even though the periodic schedule restarts. */
             ++seq; have_previous_tick = 0; wake = xTaskGetTickCount(); continue;
         }
@@ -133,6 +150,11 @@ static void logger(void *arg) {
             if (n <= 0 || n >= (int)sizeof line || HAL_UART_Transmit(serial, (const uint8_t *)line, (uint16_t)n, 100) != HAL_OK) ++uart_errors;
         }
 #ifdef SMARTGUARD_PRODUCT
+        n = snprintf(line, sizeof line, "D,%lu,%lu,%lu,%lu\r\n", (unsigned long)imu_diag_phase, (unsigned long)imu_diag_status, (unsigned long)product_diagnostics_error(), (unsigned long)product_output_fault());
+        if (n <= 0 || n >= (int)sizeof line || HAL_UART_Transmit(serial, (const uint8_t *)line, (uint16_t)n, 100) != HAL_OK) ++uart_errors;
+        sensor_recovery_stats_t recovery = sensor_recovery_stats();
+        n = snprintf(line, sizeof line, "R,%lu,%lu,%lu,%u,%u\r\n", (unsigned long)recovery.attempts, (unsigned long)recovery.successes, (unsigned long)recovery.failures, (unsigned)recovery.sda, (unsigned)recovery.scl);
+        if (n <= 0 || n >= (int)sizeof line || HAL_UART_Transmit(serial, (const uint8_t *)line, (uint16_t)n, 100) != HAL_OK) ++uart_errors;
         uint32_t status = product_control_snapshot();
         product_ap_snapshot_t ap = product_diagnostics_snapshot();
         n = snprintf(line, sizeof line, "P,%lu,%lu,%u,%u,%u,%lu,%lu,%lu,%lu,%lu,%lu\r\n",

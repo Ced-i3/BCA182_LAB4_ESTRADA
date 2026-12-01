@@ -13,6 +13,7 @@
 static QueueHandle_t predictions;
 static volatile uint8_t prediction_overflow;
 static volatile uint32_t snapshot;
+static volatile uint32_t output_fault;
 static TaskHandle_t control_handle;
 
 static void control_task(void *arg) {
@@ -20,6 +21,7 @@ static void control_task(void *arg) {
     security_control_t control;
     security_init(&control);
     int outputs_ok = product_outputs_init();
+    if (!outputs_ok) output_fault = 1;
     if (!outputs_ok) security_fault(&control);
     TickType_t last_valid = xTaskGetTickCount(), wake = last_valid;
     uint8_t last_raw = 0, stable = 0, last_stable = 0, stable_count = 0, last_prediction = EDGE_INVALID;
@@ -57,7 +59,7 @@ static void control_task(void *arg) {
         }
         if (pressed & 4U) security_button(&control, SECURITY_LEFT);
         if (outputs_ok && !product_outputs_update(control.state, (unsigned)((xTaskGetTickCount() / pdMS_TO_TICKS(500)) & 1U)))
-            outputs_ok = 0;
+            { outputs_ok = 0; output_fault = 10U + product_outputs_error(); }
         if (!outputs_ok) security_fault(&control);
         snapshot = (uint32_t)control.state | ((uint32_t)control.healthy << 8) | ((uint32_t)control.diagnostics << 16) | ((uint32_t)last_prediction << 24);
         vTaskDelayUntil(&wake, pdMS_TO_TICKS(CONTROL_PERIOD_MS));
@@ -74,4 +76,5 @@ void product_control_publish(uint8_t prediction) {
 }
 uint32_t product_control_snapshot(void) { return snapshot; }
 uint32_t product_control_stack_words(void) { return control_handle ? uxTaskGetStackHighWaterMark(control_handle) : 0U; }
+uint32_t product_output_fault(void) { return output_fault; }
 #endif

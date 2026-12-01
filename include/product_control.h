@@ -7,4 +7,5 @@ void product_control_publish(uint8_t prediction);
 /* Packed state snapshot is read atomically for diagnostics. */
 uint32_t product_control_snapshot(void);
 uint32_t product_control_stack_words(void);
+uint32_t product_output_fault(void);
 #endif

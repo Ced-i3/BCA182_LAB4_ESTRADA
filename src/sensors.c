@@ -3,6 +3,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "semphr.h"
+#include "i2c_recovery.h"
 
 #define SDA GPIO_PIN_0
 #define SCL GPIO_PIN_1
@@ -10,6 +11,8 @@
 #define IMU_ADDR 0x68U
 #define AP_ADDR 0x1eU
 static SemaphoreHandle_t bus_mutex;
+static sensor_recovery_stats_t recovery_stats;
+static int recovery_needed;
 
 /* Sensor transactions share a FreeRTOS mutex. PF0/PF1 require pull-ups. */
 static void pause_bus(void) {
@@ -17,6 +20,25 @@ static void pause_bus(void) {
     while ((uint32_t)(DWT->CYCCNT - start) < SystemCoreClock / 100000U) {}
 }
 static void set_line(uint16_t pin, GPIO_PinState value) { HAL_GPIO_WritePin(PORT, pin, value); pause_bus(); }
+static void recovery_sda(void *ctx, int high) { (void)ctx; HAL_GPIO_WritePin(PORT, SDA, high ? GPIO_PIN_SET : GPIO_PIN_RESET); }
+static void recovery_scl(void *ctx, int high) { (void)ctx; HAL_GPIO_WritePin(PORT, SCL, high ? GPIO_PIN_SET : GPIO_PIN_RESET); }
+static int recovery_read_sda(void *ctx) { (void)ctx; return HAL_GPIO_ReadPin(PORT, SDA) == GPIO_PIN_SET; }
+static int recovery_read_scl(void *ctx) { (void)ctx; return HAL_GPIO_ReadPin(PORT, SCL) == GPIO_PIN_SET; }
+static void recovery_delay(void *ctx) { (void)ctx; pause_bus(); }
+static int recover_bus_locked(void) {
+    const i2c_recovery_io_t io = {0, recovery_sda, recovery_scl, recovery_read_sda, recovery_read_scl, recovery_delay};
+    int ok = i2c_recover_locked(&io);
+    taskENTER_CRITICAL();
+    ++recovery_stats.attempts;
+    recovery_stats.sda = (uint8_t)recovery_read_sda(0); recovery_stats.scl = (uint8_t)recovery_read_scl(0);
+    if (ok) ++recovery_stats.successes; else ++recovery_stats.failures;
+    taskEXIT_CRITICAL();
+    return ok;
+}
+sensor_recovery_stats_t sensor_recovery_stats(void) {
+    sensor_recovery_stats_t s;
+    taskENTER_CRITICAL(); s = recovery_stats; taskEXIT_CRITICAL(); return s;
+}
 static sensor_status_t clock_high(void) {
     HAL_GPIO_WritePin(PORT, SCL, GPIO_PIN_SET);
     uint32_t start = DWT->CYCCNT;
@@ -64,6 +86,10 @@ static sensor_status_t transfer(uint8_t addr, uint8_t reg, uint8_t *data, unsign
     /* Initialized lazily after scheduler start; this driver is task-context only. */
     if (!bus_mutex) return SENSOR_CONFIG;
     if (xSemaphoreTake(bus_mutex, pdMS_TO_TICKS(10)) != pdTRUE) return SENSOR_TIMEOUT;
+    if (recovery_needed) {
+        if (!recover_bus_locked()) { xSemaphoreGive(bus_mutex); return SENSOR_BUS_STUCK; }
+        recovery_needed = 0;
+    }
     sensor_status_t s = start(0);
     if (s == SENSOR_OK) s = write_byte((uint8_t)(addr << 1));
     if (s == SENSOR_OK) s = write_byte(reg);
@@ -72,6 +98,7 @@ static sensor_status_t transfer(uint8_t addr, uint8_t reg, uint8_t *data, unsign
     for (unsigned i = 0; s == SENSOR_OK && i < length; ++i)
         s = read ? read_byte(&data[i], i + 1U == length) : write_byte(data[i]);
     sensor_status_t end = stop();
+    if (s == SENSOR_BUS_STUCK || s == SENSOR_TIMEOUT || end == SENSOR_TIMEOUT) recovery_needed = 1;
     xSemaphoreGive(bus_mutex);
     return s == SENSOR_OK ? end : s;
 }

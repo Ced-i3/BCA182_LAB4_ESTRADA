@@ -6,6 +6,7 @@
 
 /* Sensor data and status published as a consistent task-level snapshot. */
 static volatile product_ap_snapshot_t ap_snapshot;
+static volatile uint32_t ap_error;
 static TaskHandle_t diagnostics_handle;
 static void diagnostics_task(void *arg) {
     (void)arg;
@@ -13,6 +14,7 @@ static void diagnostics_task(void *arg) {
     for (;;) {
         optical_sample_t s = {0};
         sensor_status_t status = init == SENSOR_OK ? optical_read(&s) : init;
+        ap_error = (uint32_t)status;
         uint32_t code = status == SENSOR_OK ? 1U : status == SENSOR_OVERFLOW ? 3U : 2U;
         taskENTER_CRITICAL();
         ap_snapshot.light_raw = s.light_raw;
@@ -29,6 +31,7 @@ void product_diagnostics_start(void) {
     }
 }
 uint32_t product_diagnostics_stack_words(void) { return diagnostics_handle ? uxTaskGetStackHighWaterMark(diagnostics_handle) : 0U; }
+uint32_t product_diagnostics_error(void) { return ap_error; }
 product_ap_snapshot_t product_diagnostics_snapshot(void) {
     product_ap_snapshot_t copy;
     taskENTER_CRITICAL();
