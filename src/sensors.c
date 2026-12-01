@@ -2,14 +2,16 @@
 #include "stm32f4xx_hal.h"
 #include "FreeRTOS.h"
 #include "task.h"
+#include "semphr.h"
 
 #define SDA GPIO_PIN_0
 #define SCL GPIO_PIN_1
 #define PORT GPIOF
 #define IMU_ADDR 0x68U
 #define AP_ADDR 0x1eU
+static SemaphoreHandle_t bus_mutex;
 
-/* The sensor task is the sole bus owner. PF0/PF1 require external pull-ups. */
+/* Sensor transactions share a FreeRTOS mutex. PF0/PF1 require pull-ups. */
 static void pause_bus(void) {
     uint32_t start = DWT->CYCCNT;
     while ((uint32_t)(DWT->CYCCNT - start) < SystemCoreClock / 100000U) {}
@@ -59,6 +61,9 @@ static sensor_status_t read_byte(uint8_t *value, int last) {
     set_line(SCL, GPIO_PIN_RESET); set_line(SDA, GPIO_PIN_SET); *value = byte; return SENSOR_OK;
 }
 static sensor_status_t transfer(uint8_t addr, uint8_t reg, uint8_t *data, unsigned length, int read) {
+    /* Initialized lazily after scheduler start; this driver is task-context only. */
+    if (!bus_mutex) return SENSOR_CONFIG;
+    if (xSemaphoreTake(bus_mutex, pdMS_TO_TICKS(10)) != pdTRUE) return SENSOR_TIMEOUT;
     sensor_status_t s = start(0);
     if (s == SENSOR_OK) s = write_byte((uint8_t)(addr << 1));
     if (s == SENSOR_OK) s = write_byte(reg);
@@ -67,6 +72,7 @@ static sensor_status_t transfer(uint8_t addr, uint8_t reg, uint8_t *data, unsign
     for (unsigned i = 0; s == SENSOR_OK && i < length; ++i)
         s = read ? read_byte(&data[i], i + 1U == length) : write_byte(data[i]);
     sensor_status_t end = stop();
+    xSemaphoreGive(bus_mutex);
     return s == SENSOR_OK ? end : s;
 }
 static sensor_status_t rd(uint8_t a, uint8_t r, uint8_t *v, unsigned n) { return transfer(a, r, v, n, 1); }
@@ -76,6 +82,8 @@ void sensor_bus_init(void) {
     HAL_GPIO_WritePin(PORT, SDA | SCL, GPIO_PIN_SET);
     g.Pin = SDA | SCL; g.Mode = GPIO_MODE_OUTPUT_OD; g.Pull = GPIO_NOPULL; g.Speed = GPIO_SPEED_FREQ_LOW; HAL_GPIO_Init(PORT, &g);
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk; DWT->CYCCNT = 0; DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+    /* Created before scheduler starts; the mutex is used only in task context. */
+    bus_mutex = xSemaphoreCreateMutex();
 }
 static sensor_status_t write_check(uint8_t a, uint8_t reg, uint8_t value, uint8_t mask) {
     uint8_t got = 0; sensor_status_t s = wr(a, reg, value);

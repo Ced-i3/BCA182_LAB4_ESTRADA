@@ -13,6 +13,7 @@
 static QueueHandle_t predictions;
 static volatile uint8_t prediction_overflow;
 static volatile uint32_t snapshot;
+static TaskHandle_t control_handle;
 
 static void control_task(void *arg) {
     (void)arg;
@@ -64,7 +65,7 @@ static void control_task(void *arg) {
 }
 void product_control_start(void) {
     predictions = xQueueCreate(8, sizeof(uint8_t));
-    if (!predictions || xTaskCreate(control_task, "security", 384, NULL, 2, NULL) != pdPASS) {
+    if (!predictions || xTaskCreate(control_task, "security", 384, NULL, 2, &control_handle) != pdPASS) {
         __disable_irq(); for (;;) {}
     }
 }
@@ -72,4 +73,5 @@ void product_control_publish(uint8_t prediction) {
     if (xQueueSend(predictions, &prediction, 0) != pdPASS) prediction_overflow = 1;
 }
 uint32_t product_control_snapshot(void) { return snapshot; }
+uint32_t product_control_stack_words(void) { return control_handle ? uxTaskGetStackHighWaterMark(control_handle) : 0U; }
 #endif

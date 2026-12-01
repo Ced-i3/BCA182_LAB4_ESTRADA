@@ -8,6 +8,8 @@
 #include <stdio.h>
 #ifdef SMARTGUARD_PRODUCT
 #include "product_control.h"
+#include "product_lcd.h"
+#include "product_diagnostics.h"
 #endif
 
 #define SAMPLE_PERIOD pdMS_TO_TICKS(20)
@@ -132,6 +134,14 @@ static void logger(void *arg) {
         }
 #ifdef SMARTGUARD_PRODUCT
         uint32_t status = product_control_snapshot();
+        product_ap_snapshot_t ap = product_diagnostics_snapshot();
+        n = snprintf(line, sizeof line, "P,%lu,%lu,%u,%u,%u,%lu,%lu,%lu,%lu,%lu,%lu\r\n",
+            (unsigned long)(status & 0xffU), (unsigned long)((status >> 8) & 0xffU),
+            (unsigned)((status >> 16) & 1U), (unsigned)(status >> 24), (unsigned)ap.status,
+            (unsigned long)ap.light_raw, (unsigned long)ap.proximity_raw,
+            (unsigned long)product_control_stack_words(), (unsigned long)product_lcd_stack_words(),
+            (unsigned long)product_diagnostics_stack_words(), (unsigned long)xPortGetMinimumEverFreeHeapSize());
+        if (n <= 0 || n >= (int)sizeof line || HAL_UART_Transmit(serial, (const uint8_t *)line, (uint16_t)n, 100) != HAL_OK) ++uart_errors;
         if (status & (1UL << 16)) {
             n = snprintf(line, sizeof line, "S,%lu,%lu\r\n", (unsigned long)(status & 0xffU), (unsigned long)((status >> 8) & 0xffU));
             if (n <= 0 || n >= (int)sizeof line || HAL_UART_Transmit(serial, (const uint8_t *)line, (uint16_t)n, 100) != HAL_OK) ++uart_errors;

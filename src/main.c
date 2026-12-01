@@ -13,6 +13,7 @@
 #ifdef SMARTGUARD_PRODUCT
 #include "product_control.h"
 #include "product_lcd.h"
+#include "product_diagnostics.h"
 #endif
 
 static UART_HandleTypeDef uart;
@@ -123,6 +124,7 @@ int main(void) {
 #ifdef SMARTGUARD_PRODUCT
     product_control_start();
     product_lcd_start();
+    product_diagnostics_start();
 #endif
     edge_runtime_start(&uart);
 #else
