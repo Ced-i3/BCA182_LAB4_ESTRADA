@@ -7,7 +7,7 @@ unsigned matrix_pattern_select(security_state_t state, uint8_t prediction, unsig
     if (state == SECURITY_ALARM) return phase ? MATRIX_RED : MATRIX_WHITE;
     if (state == SECURITY_FAULT) return MATRIX_RED;
     if (state != SECURITY_ARMED) return MATRIX_OFF;
-    return prediction == EDGE_MINOR ? MATRIX_AMBER : MATRIX_GREEN;
+    return prediction == EDGE_MINOR ? MATRIX_AMBER : MATRIX_OFF;
 }
 matrix_rgb_t matrix_pattern_pixel(unsigned pattern, unsigned step, unsigned index) {
     matrix_rgb_t c = {0,0,0};
