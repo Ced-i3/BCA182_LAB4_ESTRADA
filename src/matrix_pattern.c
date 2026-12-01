@@ -1,0 +1,24 @@
+#include "matrix_pattern.h"
+#include "edge_model.h"
+/* Provisional wire order: replace with front-view counterclockwise perimeter map
+ * after identifying physical indices. Direction is not yet verified. */
+static const uint8_t path[19] = {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18};
+unsigned matrix_pattern_select(security_state_t state, uint8_t prediction, unsigned phase) {
+    if (state == SECURITY_ALARM) return phase ? MATRIX_RED : MATRIX_WHITE;
+    if (state == SECURITY_FAULT) return MATRIX_RED;
+    if (state != SECURITY_ARMED) return MATRIX_OFF;
+    return prediction == EDGE_MINOR ? MATRIX_AMBER : MATRIX_GREEN;
+}
+matrix_rgb_t matrix_pattern_pixel(unsigned pattern, unsigned step, unsigned index) {
+    matrix_rgb_t c = {0,0,0};
+    if (pattern == MATRIX_GREEN) c.g = 16;
+    else if (pattern == MATRIX_RED) c.r = 16;
+    else if (pattern == MATRIX_WHITE) c.r = c.g = c.b = 16;
+    else if (pattern == MATRIX_AMBER) {
+        static const uint8_t strength[4] = {16, 8, 4, 2};
+        for (unsigned n = 0; n < 4; ++n) {
+            if (index == path[(step + 19U - n) % 19U]) { c.r = strength[n]; c.g = (uint8_t)(strength[n] / 2U); break; }
+        }
+    }
+    return c;
+}

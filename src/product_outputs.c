@@ -1,5 +1,6 @@
 #ifdef SMARTGUARD_PRODUCT
 #include "product_outputs.h"
+#include "matrix_pattern.h"
 #include "stm32f4xx_hal.h"
 #include "FreeRTOS.h"
 #include "task.h"
@@ -14,6 +15,7 @@ static volatile uint8_t dma_done, dma_failed;
 static uint8_t busy, buzzer_on;
 static TickType_t started;
 static int last_color = -1;
+static int last_step = -1;
 static unsigned output_error;
 unsigned product_outputs_error(void) { return output_error; }
 
@@ -59,7 +61,7 @@ int product_outputs_init(void) {
     return 1;
 }
 
-int product_outputs_update(security_state_t state, unsigned phase) {
+int product_outputs_update(security_state_t state, uint8_t prediction, unsigned phase) {
     if (busy && (dma_done || dma_failed || (xTaskGetTickCount() - started) > pdMS_TO_TICKS(100))) {
         int ok = dma_done && !dma_failed;
         int failed = dma_failed;
@@ -77,17 +79,17 @@ int product_outputs_update(security_state_t state, unsigned phase) {
         buzzer_on = 0;
     }
     /* Steady red distinguishes a fault from a disarmed, unlit unit. */
-    int color = state == SECURITY_ARMED ? 1 : alarm ? (phase ? 2 : 3) : state == SECURITY_FAULT ? 2 : 0;
-    if (!busy && color != last_color) {
-        uint8_t r = color == 2 || color == 3 ? 16 : 0;
-        uint8_t g = color == 1 || color == 3 ? 16 : 0;
-        uint8_t b = color == 3 ? 16 : 0;
-        uint32_t grb = ((uint32_t)g << 16) | ((uint32_t)r << 8) | b;
-        for (unsigned i = 0; i < LEDS * 24U; ++i)
+    int color = (int)matrix_pattern_select(state, prediction, phase);
+    int step = color == MATRIX_AMBER ? (int)((xTaskGetTickCount() / pdMS_TO_TICKS(120)) % LEDS) : -1;
+    if (!busy && (color != last_color || step != last_step)) {
+        for (unsigned i = 0; i < LEDS * 24U; ++i) {
+            matrix_rgb_t p = matrix_pattern_pixel((unsigned)color, (unsigned)(step < 0 ? 0 : step), i / 24U);
+            uint32_t grb = ((uint32_t)p.g << 16) | ((uint32_t)p.r << 8) | p.b;
             frame[i] = (grb & (1UL << (23U - i % 24U))) ? 74U : 30U;
+        }
         for (unsigned i = LEDS * 24U; i < FRAME_WORDS; ++i) frame[i] = 0;
         if (HAL_TIM_PWM_Start_DMA(&matrix_timer, TIM_CHANNEL_2, (uint32_t *)frame, FRAME_WORDS) != HAL_OK) { output_error = 5; return 0; }
-        busy = 1; started = xTaskGetTickCount(); last_color = color;
+        busy = 1; started = xTaskGetTickCount(); last_color = color; last_step = step;
     }
     return 1;
 }

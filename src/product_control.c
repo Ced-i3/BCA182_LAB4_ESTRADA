@@ -58,7 +58,7 @@ static void control_task(void *arg) {
             if (pressed & 8U) security_button(&control, SECURITY_RIGHT);
         }
         if (pressed & 4U) security_button(&control, SECURITY_LEFT);
-        if (outputs_ok && !product_outputs_update(control.state, (unsigned)((xTaskGetTickCount() / pdMS_TO_TICKS(500)) & 1U)))
+        if (outputs_ok && !product_outputs_update(control.state, last_prediction, (unsigned)((xTaskGetTickCount() / pdMS_TO_TICKS(500)) & 1U)))
             { outputs_ok = 0; output_fault = 10U + product_outputs_error(); }
         if (!outputs_ok) security_fault(&control);
         snapshot = (uint32_t)control.state | ((uint32_t)control.healthy << 8) | ((uint32_t)control.diagnostics << 16) | ((uint32_t)last_prediction << 24);
