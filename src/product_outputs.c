@@ -7,7 +7,7 @@
 
 /* DMA buffer is in normal SRAM; the control task alone updates it while idle. */
 #define LEDS 19U
-#define FRAME_WORDS (LEDS * 24U + 64U)
+#define FRAME_WORDS MATRIX_FRAME_WORDS
 static uint16_t frame[FRAME_WORDS];
 static TIM_HandleTypeDef matrix_timer, buzzer_timer;
 static DMA_HandleTypeDef matrix_dma;
@@ -81,13 +81,8 @@ int product_outputs_update(security_state_t state, uint8_t prediction, unsigned 
     /* Steady red distinguishes a fault from a disarmed, unlit unit. */
     int color = (int)matrix_pattern_select(state, prediction, phase);
     int step = color == MATRIX_AMBER ? (int)((xTaskGetTickCount() / pdMS_TO_TICKS(120)) % LEDS) : -1;
-    if (!busy && (color != last_color || step != last_step)) {
-        for (unsigned i = 0; i < LEDS * 24U; ++i) {
-            matrix_rgb_t p = matrix_pattern_pixel((unsigned)color, (unsigned)(step < 0 ? 0 : step), i / 24U);
-            uint32_t grb = ((uint32_t)p.g << 16) | ((uint32_t)p.r << 8) | p.b;
-            frame[i] = (grb & (1UL << (23U - i % 24U))) ? 74U : 30U;
-        }
-        for (unsigned i = LEDS * 24U; i < FRAME_WORDS; ++i) frame[i] = 0;
+    if (matrix_needs_update(busy, last_color, last_step, color, step)) {
+        matrix_encode_frame(frame, (unsigned)color, (unsigned)(step < 0 ? 0 : step));
         if (HAL_TIM_PWM_Start_DMA(&matrix_timer, TIM_CHANNEL_2, (uint32_t *)frame, FRAME_WORDS) != HAL_OK) { output_error = 5; return 0; }
         busy = 1; started = xTaskGetTickCount(); last_color = color; last_step = step;
     }

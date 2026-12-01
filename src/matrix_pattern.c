@@ -22,3 +22,15 @@ matrix_rgb_t matrix_pattern_pixel(unsigned pattern, unsigned step, unsigned inde
     }
     return c;
 }
+int matrix_needs_update(int busy, int last_pattern, int last_step, int pattern, int step) {
+    return !busy && (last_pattern != pattern || last_step != step);
+}
+void matrix_encode_frame(uint16_t *frame, unsigned pattern, unsigned step) {
+    for (unsigned i = 0; i < MATRIX_RESET_WORDS; ++i) frame[i] = 0;
+    for (unsigned i = 0; i < MATRIX_LED_COUNT * 24U; ++i) {
+        matrix_rgb_t p = matrix_pattern_pixel(pattern, step, i / 24U);
+        uint32_t grb = ((uint32_t)p.g << 16) | ((uint32_t)p.r << 8) | p.b;
+        frame[MATRIX_RESET_WORDS + i] = (grb & (1UL << (23U - i % 24U))) ? 74U : 30U;
+    }
+    for (unsigned i = MATRIX_RESET_WORDS + MATRIX_LED_COUNT * 24U; i < MATRIX_FRAME_WORDS; ++i) frame[i] = 0;
+}

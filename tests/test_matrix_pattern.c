@@ -2,12 +2,30 @@
 #include "edge_model.h"
 #include <assert.h>
 int main(void) {
+    for (unsigned prediction = 0; prediction < 256; ++prediction)
+        assert(matrix_pattern_select(SECURITY_DISARMED, (uint8_t)prediction, 0) == MATRIX_OFF);
     assert(matrix_pattern_select(SECURITY_DISARMED, EDGE_MINOR, 0) == MATRIX_OFF);
     assert(matrix_pattern_select(SECURITY_ARMED, EDGE_STATIONARY, 0) == MATRIX_OFF);
     assert(matrix_pattern_select(SECURITY_ARMED, EDGE_MINOR, 0) == MATRIX_AMBER);
     assert(matrix_pattern_select(SECURITY_ALARM, EDGE_MINOR, 1) == MATRIX_RED);
     assert(matrix_pattern_select(SECURITY_ALARM, EDGE_MINOR, 0) == MATRIX_WHITE);
     assert(matrix_pattern_select(SECURITY_FAULT, EDGE_MINOR, 0) == MATRIX_RED);
+    assert(matrix_needs_update(0, -1, -1, MATRIX_OFF, -1)); /* boot */
+    assert(!matrix_needs_update(0, MATRIX_OFF, -1, MATRIX_OFF, -1));
+    assert(!matrix_needs_update(1, MATRIX_AMBER, 3, MATRIX_OFF, -1));
+    assert(matrix_needs_update(0, MATRIX_AMBER, 3, MATRIX_OFF, -1));
+    assert(matrix_needs_update(0, MATRIX_RED, -1, MATRIX_OFF, -1));
+    /* While a transfer owns the buffer, changes are deferred; on completion the
+       latest state, rather than an intermediate request, is selected. */
+    int cached = MATRIX_AMBER, cached_step = 3;
+    assert(!matrix_needs_update(1, cached, cached_step, MATRIX_RED, -1));
+    assert(!matrix_needs_update(1, cached, cached_step, MATRIX_OFF, -1));
+    assert(matrix_needs_update(0, cached, cached_step, MATRIX_OFF, -1));
+    uint16_t frame[MATRIX_FRAME_WORDS]; matrix_encode_frame(frame, MATRIX_OFF, 0);
+    for (unsigned i=0; i<MATRIX_FRAME_WORDS; ++i) {
+        unsigned data = i >= MATRIX_RESET_WORDS && i < MATRIX_RESET_WORDS + 19U*24U;
+        assert(frame[i] == (data ? 30 : 0));
+    }
     matrix_rgb_t lead = matrix_pattern_pixel(MATRIX_AMBER, 0, 0);
     matrix_rgb_t trail = matrix_pattern_pixel(MATRIX_AMBER, 0, 18);
     matrix_rgb_t next = matrix_pattern_pixel(MATRIX_AMBER, 1, 1);
