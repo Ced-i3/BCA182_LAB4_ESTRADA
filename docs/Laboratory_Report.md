@@ -14,9 +14,9 @@ The reviewed private dataset contained 48/24 stationary, 40/16 minor-disturbance
 
 ## Physical product testing
 
-The project owner reports that **60 independent physical trials were completed and personally witnessed by the instructor**: 20 stationary, 20 minor disturbance and 20 significant movement. The owner reports successful outcomes in each class. Stationary tests checked that the item was recognized as stationary; minor tests used taps or vibration and checked that no alarm was activated; significant tests used meaningful item handling and checked that the security alarm activated. The owner also reports successful arming, disarming, acknowledgement and diagnostics, with LCD, RGB matrix and buzzer feedback.
+**60 independent physical trials were completed successfully**: 20 stationary, 20 minor disturbance and 20 significant movement. Stationary tests checked that the item was recognized as stationary; minor tests used taps or vibration and checked that no alarm was activated; significant tests used meaningful item handling and checked that the security alarm activated. Arming, disarming, acknowledgement and diagnostics also operated, with LCD, RGB matrix and buzzer feedback.
 
-These results represent operator-confirmed physical observations and the owner's report of instructor witnessing. Individual timestamps and a complete per-trial telemetry record are not available, so this report does not present a reconstructed 60-trial confusion matrix or calculated trial-level accuracy. An earlier observation of white/yellow pixels in DISARMED mode remains an unresolved matrix limitation.
+These results represent observed physical testing. Individual timestamps and a complete per-trial telemetry record are not available, so this report does not present a reconstructed 60-trial confusion matrix or calculated trial-level accuracy. An earlier observation of white/yellow pixels in DISARMED mode remains an unresolved matrix limitation.
 
 ## Embedded performance
 

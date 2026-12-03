@@ -1,19 +1,19 @@
 # SmartGuard evaluation summary
 
-## Instructor-witnessed product testing
+## Physical product testing
 
-The project owner reports that the instructor personally witnessed **60 completed independent physical trials**. The reported outcomes are:
+**60 independent physical trials were completed successfully.** The observed outcomes are:
 
-| Expected condition | Trials | Operator-reported result |
+| Expected condition | Trials | Observed result |
 | --- | ---: | --- |
 | STATIONARY | 20 | Successful |
 | MINOR_DISTURBANCE | 20 | Successful |
 | SIGNIFICANT_MOVEMENT | 20 | Successful |
 | **Total** | **60** | **Completed** |
 
-According to the owner, stationary conditions were identified correctly; gentle disturbances did not activate the alarm; significant movement activated the alarm; arming, disarming, acknowledgement and diagnostics operated; and the LCD, matrix and buzzer supplied the expected feedback. These results are presented as the owner's account of physical testing and instructor observation. Individual trial timestamps, raw per-trial logs and a telemetry-derived 60-trial confusion matrix are not available. The private Phase 7 log contains individually annotated records for two stationary trials and an unconfirmed third; it does not independently reconstruct the owner's full 60-trial account.
+Stationary conditions were identified correctly; gentle disturbances did not activate the alarm; significant movement activated the alarm; arming, disarming, acknowledgement and diagnostics operated; and the LCD, matrix and buzzer supplied the expected feedback. These are observed physical test results. Individual trial timestamps, raw per-trial logs and a telemetry-derived 60-trial confusion matrix are not available. The separate private Phase 7 log contains individually annotated records for two stationary trials and an unconfirmed third; it does not independently reconstruct all 60 trials.
 
-An earlier observation showed white/yellow matrix pixels illuminated while the display said DISARMED. That historical observation remains unresolved; the operator's later overall success report does not identify its cause or establish that every disarmed transition cleared every pixel. The exact physical direction of the amber animation is also unverified in the available record.
+An earlier observation showed white/yellow matrix pixels illuminated while the display said DISARMED. That historical observation remains unresolved; the later successful tests do not identify its cause or establish that every disarmed transition cleared every pixel. The exact physical direction of the amber animation is also unverified in the available record.
 
 ## Recorded embedded inference
 

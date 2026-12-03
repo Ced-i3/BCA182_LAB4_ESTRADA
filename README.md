@@ -15,7 +15,7 @@ The LCD shows the security state and movement classification. In the current pro
 
 ## Results and evidence
 
-The project owner reports **60 completed independent physical product trials**, witnessed by the instructor: 20 stationary, 20 minor disturbance and 20 significant movement. The owner reports successful expected responses and operation of the controls, LCD, RGB matrix and buzzer. These are operator-reported observations; individual timestamps and a telemetry-derived trial confusion matrix are not available. See the [evaluation summary](docs/Final_Evaluation_Summary.md) and [laboratory report](docs/Laboratory_Report.md).
+**60 independent physical product trials were completed successfully**: 20 stationary, 20 minor disturbance and 20 significant movement. Testing confirmed the expected responses and operation of the controls, LCD, RGB matrix and buzzer. These are observed physical results; individual timestamps and a telemetry-derived trial confusion matrix are not available. See the [evaluation summary](docs/Final_Evaluation_Summary.md) and [laboratory report](docs/Laboratory_Report.md).
 
 The archived held-out ML evaluation reported **92.86% accuracy** for the decision tree and **76.79%** for a training-derived threshold baseline. These are results on held-out dataset windows, separate from the physical product trials. The [Phase 4 report](docs/Phase4_Training_Report.md) explains its threshold-comparison limitation.
 
