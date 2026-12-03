@@ -17,6 +17,9 @@ static TickType_t started;
 static int last_color = -1;
 static int last_step = -1;
 static unsigned output_error;
+#ifdef SMARTGUARD_MATRIX_CLEAR_TEST
+static TickType_t clear_test_last;
+#endif
 unsigned product_outputs_error(void) { return output_error; }
 
 void DMA1_Stream5_IRQHandler(void) { HAL_DMA_IRQHandler(&matrix_dma); }
@@ -81,6 +84,14 @@ int product_outputs_update(security_state_t state, uint8_t prediction, unsigned 
     /* Steady red distinguishes a fault from a disarmed, unlit unit. */
     int color = (int)matrix_pattern_select(state, prediction, phase);
     int step = color == MATRIX_AMBER ? (int)((xTaskGetTickCount() / pdMS_TO_TICKS(120)) % LEDS) : -1;
+#ifdef SMARTGUARD_MATRIX_CLEAR_TEST
+    /* Diagnostic build intentionally suppresses all matrix security patterns. */
+    color = MATRIX_OFF; step = -1;
+    if (!busy && (xTaskGetTickCount() - clear_test_last) >= pdMS_TO_TICKS(1000)) {
+        last_color = -1;
+        clear_test_last = xTaskGetTickCount();
+    }
+#endif
     if (matrix_needs_update(busy, last_color, last_step, color, step)) {
         matrix_encode_frame(frame, (unsigned)color, (unsigned)(step < 0 ? 0 : step));
         if (HAL_TIM_PWM_Start_DMA(&matrix_timer, TIM_CHANNEL_2, (uint32_t *)frame, FRAME_WORDS) != HAL_OK) { output_error = 5; return 0; }

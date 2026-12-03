@@ -5,7 +5,8 @@ int main(void) {
     for (unsigned prediction = 0; prediction < 256; ++prediction)
         assert(matrix_pattern_select(SECURITY_DISARMED, (uint8_t)prediction, 0) == MATRIX_OFF);
     assert(matrix_pattern_select(SECURITY_DISARMED, EDGE_MINOR, 0) == MATRIX_OFF);
-    assert(matrix_pattern_select(SECURITY_ARMED, EDGE_STATIONARY, 0) == MATRIX_OFF);
+    assert(matrix_pattern_select(SECURITY_ARMED, EDGE_STATIONARY, 0) == MATRIX_GREEN);
+    assert(matrix_pattern_select(SECURITY_ARMED, EDGE_INVALID, 0) == MATRIX_OFF);
     assert(matrix_pattern_select(SECURITY_ARMED, EDGE_MINOR, 0) == MATRIX_AMBER);
     assert(matrix_pattern_select(SECURITY_ALARM, EDGE_MINOR, 1) == MATRIX_RED);
     assert(matrix_pattern_select(SECURITY_ALARM, EDGE_MINOR, 0) == MATRIX_WHITE);
@@ -26,6 +27,13 @@ int main(void) {
         unsigned data = i >= MATRIX_RESET_WORDS && i < MATRIX_RESET_WORDS + 19U*24U;
         assert(frame[i] == (data ? 30 : 0));
     }
+    matrix_encode_frame(frame, MATRIX_WHITE, 0);
+    unsigned ones = 0;
+    for (unsigned i=MATRIX_RESET_WORDS; i<MATRIX_RESET_WORDS + 19U*24U; ++i) {
+        assert(frame[i] == 30 || frame[i] == 59);
+        if (frame[i] == 59) ++ones;
+    }
+    assert(ones == 19U * 3U);
     matrix_rgb_t lead = matrix_pattern_pixel(MATRIX_AMBER, 0, 0);
     matrix_rgb_t trail = matrix_pattern_pixel(MATRIX_AMBER, 0, 18);
     matrix_rgb_t next = matrix_pattern_pixel(MATRIX_AMBER, 1, 1);
