@@ -33,7 +33,7 @@ Rows are true classes and columns predicted classes, in order STATIONARY, MINOR_
 
 The tree marked four stationary windows as minor disturbance; the baseline marked thirteen. Neither predicted significant movement for stationary or minor windows, and neither missed a significant-movement window in this test set. The two movement classes were separated in these 32 windows. The tree outperformed this one simple baseline on this split; this does not establish superiority to all possible rules or future performance.
 
-The frozen tree has depth 2, 5 nodes and 3 leaves, using `az_g_range` and `ax_g_std`. The portable JSON representation has been checked against scikit-learn on training windows. An illustrative packed C table with four 8-bit node fields and one float threshold would use about 40 bytes for 5 nodes, assuming 8-byte nodes; compiler layout, code size, feature buffers, stack and complete firmware memory have not been measured. No STM32 inference or latency test has been performed.
+The frozen tree has depth 2, 5 nodes and 3 leaves, using `az_g_range` and `ax_g_std`. The portable JSON representation has been checked against scikit-learn on training windows. An illustrative packed C table with four 8-bit node fields and one float threshold would use about 40 bytes for 5 nodes, assuming 8-byte nodes; this is not a measured linked model footprint. Subsequent STM32 inference and whole-firmware measurements are documented in the [evaluation summary](Final_Evaluation_Summary.md).
 
 ## Reproducibility and limitations
 
@@ -48,4 +48,4 @@ python -B tools/write_manifest.py --model models/smartguard_tree.json --evaluati
 
 The commands refuse to overwrite existing outputs; use new paths to reproduce. A repeated evaluation is a reproducibility check, not a new independent test. Raw sensor data and window reviews are private and required to reproduce locally. Labels reflect the operator's review, not an independent observer. There are only two held-out sessions per class; windows within a session are correlated. Stationary train and test sessions were collected close together on the same day. IDs and exact-duplicate checks cannot prove independence or detect all near duplicates. Different people, items, mounts, orientations and environments remain untested. There is no claim of generalization or product-ready alarm reliability.
 
-The tree is a compact candidate for Phase 5 experimentation, not yet a deployable validated alarm model. Phase 5 must implement matching C feature extraction and tree arithmetic, compare MCU results with this reference—including boundary cases—and measure full firmware memory, latency and real hardware behavior before integration.
+The tree was subsequently implemented in C and evaluated on the board. Its small dataset and mounting sensitivity still prevent a claim of general security reliability; see [Phase 5 inference](Phase5_Inference.md) and the [evaluation summary](Final_Evaluation_Summary.md).

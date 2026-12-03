@@ -1,35 +1,30 @@
-ï»¿# SmartGuard Milestone 1
+# SmartGuard — BCA182 Laboratory Activity 4
 
-## Build
+SmartGuard is an experimental offline personal-item alarm for the RT-Spark STM32F407ZGT6. An onboard ICM20608 measures movement; a trained decision tree runs locally on the STM32 and classifies stationary, minor disturbance and significant movement. When armed, significant movement latches an audible and visual alarm. The project uses STM32Cube HAL, FreeRTOS and PlatformIO.
 
-PlatformIO, STM32Cube HAL, and ST-LINK are configured in `platformio.ini`. With PlatformIO on PATH, run `pio run`. On this machine PlatformIO Core 6.2.0 was run from `%USERPROFILE%\.platformio\penv\Scripts\platformio.exe` with `PLATFORMIO_CORE_DIR` temporarily set to `%USERPROFILE%\.platformio`; the inherited `C:\PIO_TOOLS` location denied lock-file access in the sandbox. Installed platform ststm32 19.7.1, STM32CubeF4 1.28.1 and GCC ARM 7.2.1 built successfully. The framework package supplies the FreeRTOS kernel; no downloaded library or cloud service is required. Milestone 1 build output: 10,240 bytes flash and 16,876 bytes main SRAM; the sensor diagnostics build reported 12,564 bytes flash and 16,892 bytes main SRAM.
+## Controls and feedback
 
-The board manifest targets STM32F407ZGT6, 1 MiB flash, 128 KiB main SRAM. The chip also has 64 KiB CCM, which the default linker memory region does not include. The MCU match does not imply generic board pin compatibility.
+| Input | Function |
+| --- | --- |
+| UP | Arm after a valid sensor prediction |
+| DOWN | Disarm |
+| RIGHT | Acknowledge a latched alarm and return to disarmed |
+| LEFT | Toggle diagnostics, including AP3216C light and proximity readings |
 
-## Board configuration
+The LCD shows the security state and movement classification. In the current product source, disarmed selects matrix OFF; armed and stationary selects dim green; minor disturbance selects an amber animation; alarm selects flashing red/white and the buzzer; fault selects red. An existing physical observation showed some matrix pixels illuminated while DISARMED. The cause and physical counterclockwise direction of the amber animation remain unverified; see [Phase 6 notes](docs/Phase6_Work_In_Progress.md).
 
-- HSE assumed 8 MHz as specified for this project; PLL M=8, N=336, P=2, Q=7; SYSCLK/AHB 168 MHz, APB1 42 MHz, APB2 84 MHz. Confirm the physical board oscillator/revision.
-- USART1: PA9 TX, PA10 RX, 115200 8N1. Board BSP identifies UART1 as USB-to-serial.
-- LEDs: PF11 (LED_B), PF12 (LED_R). Current code assumes active-low; verify polarity on hardware.
-- Buttons: PC5 up, PC1 down, PC0 left, PC4 right; inputs use pull-ups and assume pressed low. Verify polarity and board revision.
-- Both sensors: software I2C SCL PF1, SDA PF0, open drain. External pull-ups are required; verify board circuitry. AP3216C address 0x1e; ICM20608 candidates 0x68 and 0x69. The diagnostic only tests address ACK, not device identity or sensor readings. -1 means bus error, 0 means no ACK, 1 means ACK. The bus supports clock-stretch timeout, but has no stuck-bus recovery.
+## Results and evidence
 
-The FreeRTOS GCC ARM_CM4F port uses a 1 kHz tick, 16 KiB heap_4 heap, and stack-overflow/malloc-failure hooks. Three tasks independently run the LED heartbeat (500 ms), button polling (50 ms), and sensor probing/serial output (2 s). HAL and FreeRTOS share SysTick. Button handling is only a basic level indication, without debouncing.
+The project owner reports **60 completed independent physical product trials**, witnessed by the instructor: 20 stationary, 20 minor disturbance and 20 significant movement. The owner reports successful expected responses and operation of the controls, LCD, RGB matrix and buzzer. These are operator-reported observations; individual timestamps and a telemetry-derived trial confusion matrix are not available. See the [evaluation summary](docs/Final_Evaluation_Summary.md) and [laboratory report](docs/Laboratory_Report.md).
 
-## Hardware validation still required
+The archived held-out ML evaluation reported **92.86% accuracy** for the decision tree and **76.79%** for a training-derived threshold baseline. These are results on held-out dataset windows, separate from the physical product trials. The [Phase 4 report](docs/Phase4_Training_Report.md) explains its threshold-comparison limitation.
 
-The Milestone 1 image was uploaded with authorization and OpenOCD verified it. COM4 at 115200 baud repeatedly reported ACKs at `0x1E` and `0x68`, and no ACK at `0x69`; PF11's output register changed between two SWD samples. These observations do not establish sensor identity or visible LED behavior.
+A separate serial observation recorded 469 consecutive valid paired on-device inference executions over approximately 15 minutes 36 seconds. Median and p95 computation time were 1.633 ms and 1.634 ms. Median and p95 last-sample-to-result were 6 ms; last-sample-to-UART-completion was 13 ms, measured at 1 ms tick resolution. Minimum reported free heap was 1,560 bytes. Reported invalid-window, missed-slot, queue-drop, UART and sensor/output error counters remained zero during this observation. These values do not include the approximately two-second acquisition window or establish physical alert latency.
 
-Sensor diagnostics were subsequently flashed with authorization and tested: the IMU reported WHO_AM_I `0xAF` and responded to tilt and movement; optical readings responded to light and proximity changes; and all four button flags asserted and released individually. See the [hardware test report](docs/Hardware_Test_2026-11-17.md) for observed values and the correction to the initial untested button result.
+## Build and project layout
 
-Still verify board revision, oscillator and clock; visible LED responses; independent timing and stress-case stack margins; I2C pull-ups and waveforms; sensor calibration; and bus behavior when a sensor is absent or a line is held low. Obtain separate authorization before uploading modified firmware. See the [implementation plan](docs/SmartGuard_Implementation_Plan.md) for the sensor-first sequence and later matrix design.
+Install PlatformIO and build the normal integrated product with `pio run -e product`. Upload only with explicit authorization using `pio run -e product -t upload`. The separate `black_f407zg`, `collection` and `inference` environments remain available. `matrix_clear_test` is a bench-only diagnostic that suppresses matrix alarm/fault indications; it is not the product build.
 
-For the separate 50 Hz collection build, host tools, and private recording procedure, see [Data collection](docs/Data_Collection.md). Do not use the revised firmware for training until it has passed the documented board benchmark.
+The product uses a 20 ms IMU acquisition schedule and 100-sample, non-overlapping windows. Its frozen tree uses `az_g_range` and `ax_g_std`; the model and exact formulas are in [models/smartguard_tree.json](models/smartguard_tree.json) and [ML Feature Specification](docs/ML_Feature_Specification.md). AP3216C diagnostics share the software-I²C bus with mutex protection and bounded recovery. Private recordings and reviews are excluded from Git via `.gitignore`; the [data collection documentation](docs/Data_Collection.md) describes the procedure.
 
-Phase 3A's ±500 °/s and ±2 g collection firmware failed its movement benchmark at the sensor limits. The ±1000 °/s and ±4 g revision subsequently passed stationary and realistic-handling benchmarks; see the [verification report](docs/Phase3A_Range_Verification.md) for measurements and remaining limitations.
-
-Phase 4 trained a small decision tree and threshold baseline on the reviewed private dataset. See the [training report](docs/Phase4_Training_Report.md) and [feature specification](docs/ML_Feature_Specification.md). The embedded model implementation has not been tested on the STM32.
-
-Phase 5 provides a separate `inference` firmware environment with an embedded frozen tree and diagnostic telemetry. See [Phase 5 inference](docs/Phase5_Inference.md); the new firmware has not been flashed or hardware-tested.
-
-Sources: [RT-Thread Spark BSP](https://github.com/RT-Thread/rt-thread/blob/master/bsp/stm32/stm32f407-rt-spark/README_EN.md), [board BSP sensor configuration](https://github.com/RT-Thread/rt-thread/blob/master/bsp/stm32/stm32f407-rt-spark/board/Kconfig), [Spark schematic](https://www.rt-thread.org/document/site/rt-thread-version/rt-thread-standard/hw-board/spark-1/SCH_Spark-1_V1_0.pdf).
+The prototype has not been shown to generalize across all users, objects, mounting orientations or environments. The previous matrix OFF issue, physical animation direction, sustained control responsiveness, controlled fault injection and an uninterrupted five-minute offline demonstration have not been independently established by the recorded serial observation. See [evaluation summary](docs/Final_Evaluation_Summary.md) for evidence boundaries and remaining work.

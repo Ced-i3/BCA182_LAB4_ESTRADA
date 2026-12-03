@@ -1,5 +1,7 @@
 # SmartGuard implementation plan
 
+**Historical design plan:** The integrated product has since been implemented and physically exercised. For current results and remaining uncertainties, see [Final Evaluation Summary](Final_Evaluation_Summary.md); resource allocations and planned verification below are retained as engineering history.
+
 This is a design and resource allocation, not an implemented or hardware-verified matrix driver. Continue existing board verification and IMU diagnostics before the matrix milestone. No external disco LEDs are planned.
 
 ## Current evidence and priority
